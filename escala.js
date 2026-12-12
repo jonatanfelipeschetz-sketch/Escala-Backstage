@@ -93,17 +93,17 @@ window.ESCALA = {
 
   temas: {
     "2026-12": { vinho: "#07060d", topo: ["#05040a", "#1c1244"], ouro: "#8b63f0", tinta: "#12082e",
-                 subtitulo: "SERVIR TAMBÉM É ADORAR", lema: "POR TRÁS TAMBÉM HÁ PROPÓSITO",
+                 subtitulo: "SERVIR TAMBÉM É ADORAR",
                  rodapeItens: ["Chegue com antecedência", "Em caso de troca, comunique a equipe", "Nosso serviço faz a diferença", "Juntos por algo maior"],
                  rodape: "Chegue com antecedência. Em caso de troca, comunique a equipe. Nosso serviço faz a diferença. Juntos por algo maior.",
                  versiculo: "“Tudo o que fizerem, façam de todo o coração, como para o Senhor.” Colossenses 3:23" },
     "2027-01": { vinho: "#07060d", topo: ["#05040a", "#1c1244"], ouro: "#8b63f0", tinta: "#12082e",
-                 subtitulo: "SERVIR TAMBÉM É ADORAR", lema: "POR TRÁS TAMBÉM HÁ PROPÓSITO",
+                 subtitulo: "SERVIR TAMBÉM É ADORAR",
                  rodapeItens: ["Chegue com antecedência", "Em caso de troca, comunique a equipe", "Nosso serviço faz a diferença", "Juntos por algo maior"],
                  rodape: "Chegue com antecedência. Em caso de troca, comunique a equipe. Nosso serviço faz a diferença. Juntos por algo maior.",
                  versiculo: "“Tudo o que fizerem, façam de todo o coração, como para o Senhor.” Colossenses 3:23" },
     "2027-02": { vinho: "#07060d", topo: ["#05040a", "#1c1244"], ouro: "#8b63f0", tinta: "#12082e",
-                 subtitulo: "SERVIR TAMBÉM É ADORAR", lema: "POR TRÁS TAMBÉM HÁ PROPÓSITO",
+                 subtitulo: "SERVIR TAMBÉM É ADORAR",
                  rodapeItens: ["Chegue com antecedência", "Em caso de troca, comunique a equipe", "Nosso serviço faz a diferença", "Juntos por algo maior"],
                  rodape: "Chegue com antecedência. Em caso de troca, comunique a equipe. Nosso serviço faz a diferença. Juntos por algo maior.",
                  versiculo: "“Tudo o que fizerem, façam de todo o coração, como para o Senhor.” Colossenses 3:23" }
