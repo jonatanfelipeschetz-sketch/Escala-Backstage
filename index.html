@@ -758,11 +758,12 @@ Contamos com a colaboração de todos e que possamos servir com COMPROMISSO, EXC
 Se atentem aos horários, e em caso de imprevisto, comunique a equipe.
 
 Deus abençoe a todos.`;
-async function montaArteDia(c){
+async function montaArteDia(arg){
   try { await document.fonts.ready; } catch(e){}
+  const lista = Array.isArray(arg) ? arg : [arg], c = lista[0], multi = lista.length > 1;
   const T = (D.temas || {})[c.mes] || {};
   const vinho = T.vinho || '#0b0a14', t0 = (T.topo && T.topo[0]) || '#05040a', t2 = (T.topo && T.topo[1]) || '#1c1244', ouro = T.ouro || '#8b63f0';
-  const FF = getComputedStyle(document.body).fontFamily, W = 1080, H = 1080, P = 56;
+  const FF = getComputedStyle(document.body).fontFamily, W = 1080, H = multi ? 1080 + Math.max(0, lista.length - 2) * 330 : 1080, P = 56;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
   const txt = (t, x, y, px, peso, cor, maxW, align = 'center', estilo = '') => {
@@ -778,6 +779,34 @@ async function montaArteDia(c){
   txt('BACKSTAGE', W - P, 112, 46, 800, ouro, 520, 'right');
   ctx.fillStyle = ouro + '99'; ctx.fillRect(P, 150, W - P * 2, 2);
   txt(dataLonga(c).toUpperCase(), W / 2, 215, 60, 800, '#ffffff', W - P * 2);
+  if (multi){
+    const A = mixHex(vinho, '#000000', .32), BH = 310, y00 = 262;
+    lista.forEach((cc, i) => {
+      const y0 = y00 + i * (BH + 20);
+      if (i){ ctx.fillStyle = ouro + '55'; ctx.fillRect(P, y0 - 10, W - P * 2, 1.5); }
+      txt(cc.culto, W / 2, y0 + 26, 36, 800, ouro, W - P * 2);
+      const chegada = cc.horario ? `Chegada às ${hLabel(cc.horario)}` : 'Horário a definir';
+      txt(cc.obs ? `${chegada} · ${cc.obs}` : chegada, W / 2, y0 + 68, 27, 600, '#ffffffe6', W - P * 2);
+      const cy = y0 + 104, ch = BH - 112, HEAD = 50;
+      const som = cc.equipe.som || '', proj = cc.equipe.projecao || '';
+      if (cc.semEscala || (!som && !proj)){
+        ctx.save(); rrect(P, cy, W - P * 2, ch, 24, ctx); ctx.clip(); ctx.fillStyle = A; ctx.fillRect(P, cy, W - P * 2, ch); ctx.restore();
+        ctx.strokeStyle = ouro; ctx.lineWidth = 3; rrect(P, cy, W - P * 2, ch, 24, ctx); ctx.stroke();
+        txt(cc.semEscala ? 'Sem escala neste culto' : 'Equipe a definir', W / 2, cy + ch / 2, 40, 800, '#ffffff', W - P * 2 - 60);
+        return;
+      }
+      const hw = (W - P * 2 - 24) / 2;
+      [['SOM', som, P, ['#3426a0', '#5b3fd6']], ['PROJEÇÃO / ILUMINAÇÃO', proj, P + hw + 24, ['#1b4a60', '#2c708f']]].forEach(([titulo, nome, x, cor]) => {
+        ctx.save(); rrect(x, cy, hw, ch, 24, ctx); ctx.clip();
+        ctx.fillStyle = A; ctx.fillRect(x, cy, hw, ch);
+        const gx = ctx.createLinearGradient(x, 0, x + hw, 0); gx.addColorStop(0, cor[0]); gx.addColorStop(1, cor[1]); ctx.fillStyle = gx; ctx.fillRect(x, cy, hw, HEAD);
+        ctx.restore();
+        txt(titulo, x + hw / 2, cy + HEAD / 2, 24, 800, '#ffffff', hw - 24);
+        txt(nome || 'Não escalado', x + hw / 2, cy + HEAD + (ch - HEAD) / 2, nome ? 50 : 30, nome ? 700 : 400, nome ? '#ffffff' : '#a79fc0', hw - 40);
+        ctx.strokeStyle = ouro; ctx.lineWidth = 3; rrect(x, cy, hw, ch, 24, ctx); ctx.stroke();
+      });
+    });
+  } else {
   txt(c.culto, W / 2, 282, 42, 800, ouro, W - P * 2);
   txt(c.horario ? `Chegada às ${hLabel(c.horario)}` : 'Horário a definir', W / 2, 336, 32, 600, '#ffffffe6', W - P * 2);
   if (c.obs) txt(c.obs, W / 2, 378, 24, 500, '#ffffffbf', W - P * 2, 'center', 'italic');
@@ -804,6 +833,7 @@ async function montaArteDia(c){
       ctx.strokeStyle = ouro; ctx.lineWidth = 3; rrect(x, y, w, h, 28, ctx); ctx.stroke();
     });
   }
+  }
   const verso = T.versiculo || '';
   if (verso){
     ctx.font = `italic 500 24px ${FF}`;
@@ -818,14 +848,15 @@ const textoGrupo = () => D.textoGrupo || TEXTO_GRUPO_PADRAO;
 async function abrirArte(c){
   if (!c) return;
   arteAtual = null;
-  $('#arteS').textContent = `${dataLonga(c)}, ${c.culto}.`;
+  const doDia = todos.filter(x => x.data === c.data), multi = doDia.length > 1;
+  $('#arteS').textContent = multi ? `${dataLonga(c)}, ${doDia.length} cultos.` : `${dataLonga(c)}, ${c.culto}.`;
   $('#arteMsg').textContent = 'Montando a arte…'; $('#arteMsg').hidden = false; $('#artePrev').style.display = 'none';
   $('#arteZap').disabled = true; $('#arteJpg').disabled = true; $('#arteInfo').textContent = 'Ao compartilhar, escolha o WhatsApp e depois o grupo do ministério. A imagem e o texto já vão prontos.';
   try { if (!dlgArte.open) dlgArte.showModal(); } catch(e){ dlgArte.setAttribute('open', ''); }
   try {
-    const cv = await montaArteDia(c);
+    const cv = await montaArteDia(multi ? doDia : c);
     const jpg = await new Promise(r => cv.toBlob(r, 'image/jpeg', .92));
-    arteAtual = {jpg, nome: `Escala-Backstage-${c.data}${c.horario ? '-' + c.horario.replace(':', 'h') : ''}`};
+    arteAtual = {jpg, nome: `Escala-Backstage-${c.data}${!multi && c.horario ? '-' + c.horario.replace(':', 'h') : ''}`};
     if (artePrevUrl) URL.revokeObjectURL(artePrevUrl);
     artePrevUrl = URL.createObjectURL(jpg); $('#artePrev').src = artePrevUrl; $('#artePrev').style.display = 'block';
     $('#arteMsg').hidden = true; $('#arteZap').disabled = false; $('#arteJpg').disabled = false;
