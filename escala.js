@@ -27,7 +27,7 @@ window.ESCALA = {
 
     // Supabase: use um projeto NOVO só do Backstage (não o do VIP) e cole aqui a Project URL e a chave anon/publishable.
     // Enquanto estiver vazio, o site funciona sem banco (troca pelo WhatsApp).
-    supabase: { url: "", anonKey: "" }
+    supabase: { url: "https://mongqqhhlyvdxmcysqug.supabase.co", anonKey: "sb_publishable_LmVynN8abz33tA2lAqQk1g_LBnulgKF" }
   },
 
   // Texto da aba Funções. Ajuste com o que o seu ministério realmente combina.
