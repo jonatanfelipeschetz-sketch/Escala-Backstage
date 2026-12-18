@@ -27,7 +27,7 @@ window.ESCALA = {
 
     // Supabase: use um projeto NOVO só do Backstage (não o do VIP) e cole aqui a Project URL e a chave anon/publishable.
     // Enquanto estiver vazio, o site funciona sem banco (troca pelo WhatsApp).
-    supabase: { url: "https://mongqqhhlyvdxmcysqug.supabase.co", anonKey: "sb_publishable_LmVynN8abz33tA2lAqQk1g_LBnulgKF" }
+    supabase: { url: "", anonKey: "" }
   },
 
   // Texto da aba Funções. Ajuste com o que o seu ministério realmente combina.
@@ -73,6 +73,18 @@ window.ESCALA = {
   abaRespostas: "Respostas ao formulário 1",
 
   // Quem pode ser escalado no SOM (regra da Simulação de escala). Na Projeção/Iluminação entram todos.
+  // Equipes que servem em cada culto de domingo (usado na Simulação de escala).
+  equipesDomingo: {
+    manha: ["RDA", "Rocha", "Escolhidos", "3:16"],
+    noite: ["Atos", "Fortis", "Revival", "Danilo & Mayara"]
+  },
+
+  // Equipe de cada pessoa (usado quando a planilha de disponibilidades não traz a coluna "Equipe").
+  // Preencha com o nome exato da equipe, ex.: "Jonatan": "RDA"
+  equipePessoas: {
+    // "Jonatan": "RDA",
+  },
+
   somPermitidos: ["Jonatan", "Gustavo", "Fernando", "Carlos"],
 
   equipe: [

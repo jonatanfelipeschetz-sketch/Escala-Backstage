@@ -1145,11 +1145,14 @@ function dispHtml(){
 /* ---------- Simulação de escala (aleatória, a partir das disponibilidades) ---------- */
 function simulaEscala(cfg){
   const somOk = new Set((D.somPermitidos || []).map(nChave));
+  const eq = D.equipesDomingo || {}, manha = new Set((eq.manha || []).map(nChave)), noite = new Set((eq.noite || []).map(nChave));
+  const eqCfg = n => { const e = Object.entries(D.equipePessoas || {}).find(([k]) => nChave(k) === nChave(n)); return e ? e[1] : ''; };
   const pessoas = pessoasEquipe().map(n => {
     const r = dispRows.find(x => nChave(x.nome) === nChave(n));
-    return {nome: n, k: nChave(n), som: somOk.has(nChave(n)), respondeu: !!r, indisp: new Set(r ? (r.datas || []).map(String) : [])};
+    return {nome: n, k: nChave(n), som: somOk.has(nChave(n)), respondeu: !!r, equipe: nChave((r && r.equipe) || eqCfg(n) || ''), indisp: new Set(r ? (r.datas || []).map(String) : [])};
   });
   const cultos = doMes().filter(c => !c.semEscala);
+  const turnos = cultos.map(c => pd(c.data).getDay() === 0 ? (/manha/.test(norm(c.culto)) ? 'manha' : /noite/.test(norm(c.culto)) ? 'noite' : '') : '');
   const slots = [];
   cultos.forEach((c, ci) => { slots.push({ci, f: 'som'}); slots.push({ci, f: 'projecao'}); });
   const lim = f => f === 'som' ? cfg.maxSom : cfg.maxProj;
@@ -1157,6 +1160,8 @@ function simulaEscala(cfg){
     const data = cultos[s.ci].data;
     if (p.indisp.has(data) || st.datas.get(p.k).has(data)) return false;
     if (s.f === 'som' && !p.som) return false;
+    if (turnos[s.ci] === 'manha' && !manha.has(p.equipe)) return false;
+    if (turnos[s.ci] === 'noite' && !noite.has(p.equipe)) return false;
     return (st.contF.get(p.k + '|' + s.f) || 0) < lim(s.f);
   };
   const embaralha = a => { for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -1185,6 +1190,7 @@ function simulaEscala(cfg){
   return {mes, cultos: out, total: slots.length, cheias: melhor.cheias,
     semEscala: pessoas.filter(p => !cont.get(p.k)).map(p => p.nome),
     semResposta: pessoas.filter(p => !p.respondeu).map(p => p.nome),
+    foraRegra: turnos.some(Boolean) ? pessoas.filter(p => !manha.has(p.equipe) && !noite.has(p.equipe)).map(p => p.nome) : [],
     contagem: pessoas.map(p => ({nome: p.nome, n: cont.get(p.k)})).sort((x, y) => y.n - x.n)};
 }
 const primeiroNome = n => String(n).trim().split(/\s+/)[0];
@@ -1200,7 +1206,7 @@ function simHtml(){
     <label class="fld">Máximo de vezes por pessoa no SOM ${num('simMaxSom', simCfg.maxSom, 1, 31)}</label>
     <label class="fld">Máximo de vezes por pessoa na Projeção/Iluminação ${num('simMaxProj', simCfg.maxProj, 1, 31)}</label>
     <button class="btn main" data-simular="1" type="button" style="justify-self:start">${simRes && simRes.mes === mes ? 'Gerar de novo' : 'Gerar simulação'}</button></div>`;
-  const regras = `<p class="muted" style="font-size:14px;margin-bottom:20px">Mês: <b>${esc(nomeMes)}</b> (troque o mês lá em cima). Regras: 1 pessoa no SOM e 1 na Projeção/Iluminação por culto. No SOM só entram ${esc((D.somPermitidos || []).join(', '))}. Na Projeção/Iluminação entram todos. Ninguém é escalado em data indisponível, nem nas duas funções (nem em dois cultos) no mesmo dia. Quem não respondeu a disponibilidade conta como disponível o mês todo.${dispErro ? ' (' + esc(dispErro) + ')' : ''}</p>`;
+  const regras = `<p class="muted" style="font-size:14px;margin-bottom:20px">Mês: <b>${esc(nomeMes)}</b> (troque o mês lá em cima). Regras: 1 pessoa no SOM e 1 na Projeção/Iluminação por culto. No SOM só entram ${esc((D.somPermitidos || []).join(', '))}. Na Projeção/Iluminação entram todos. Ninguém é escalado em data indisponível, nem nas duas funções (nem em dois cultos) no mesmo dia. Domingo de manhã só entram as equipes ${esc(((D.equipesDomingo || {}).manha || []).join(', '))}; domingo à noite só ${esc(((D.equipesDomingo || {}).noite || []).join(', '))} (a equipe de cada pessoa vem da planilha de disponibilidades ou de equipePessoas no escala.js). Quem não respondeu a disponibilidade conta como disponível o mês todo, mas sem equipe informada não entra nos cultos de domingo de manhã e à noite.${dispErro ? ' (' + esc(dispErro) + ')' : ''}</p>`;
   const aviso = jaPub ? `<p class="muted" style="margin-bottom:14px">Já existe escala publicada em ${esc(nomeMes)} (${jaPub} vagas). <button class="btn" data-despublicar="1" style="min-height:34px;padding:0 14px;margin-left:6px">Remover escala publicada</button></p>` : '';
   const msg = simMsg ? `<p class="msg" style="margin-bottom:14px">${esc(simMsg)}</p>` : '';
   let corpo = '';
@@ -1216,6 +1222,7 @@ function simHtml(){
       <p style="margin-bottom:6px"><b>${r.cheias} de ${r.total}</b> vagas preenchidas.</p>
       ${r.total - r.cheias ? `<p class="muted" style="margin-bottom:6px">Ficaram ${r.total - r.cheias} vagas abertas: faltou gente disponível dentro das regras. Tente aumentar os máximos por pessoa.</p>` : ''}
       <p class="muted" style="margin-bottom:6px">Vezes por pessoa: ${r.contagem.map(x => esc(x.nome) + ' ' + x.n).join(' · ')}.</p>
+      ${r.foraRegra.length ? `<p class="muted" style="margin-bottom:6px">Sem equipe do domingo informada (não entram nos cultos de domingo de manhã e à noite): ${r.foraRegra.map(esc).join(', ')}.</p>` : ''}
       ${r.semResposta.length ? `<p class="muted" style="margin-bottom:6px">Sem resposta de disponibilidade: ${r.semResposta.map(esc).join(', ')}.</p>` : ''}
       <div class="lst" style="margin:18px 0">${lin}</div>
       <button class="btn main" data-publicar="1" type="button">Publicar na escala principal</button>`;

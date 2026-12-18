@@ -13,7 +13,7 @@ Mesma estrutura do site da Escala VIP, adaptada para o Backstage.
 
 - **SOM** e **PROJEÇÃO/ILUMINAÇÃO**, 1 pessoa em cada por culto.
 - Equipe: Jonatan, Gustavo, Fernando, Carlos, Rick, Carol, Daniel, Gabriel V, Marcos, Natalya, Rute e Vitor.
-- Na Simulação de escala: no SOM só entram Jonatan, Gustavo, Fernando e Carlos (lista `somPermitidos` no `escala.js`). Na Projeção/Iluminação entram todos. Ninguém é escalado nas duas funções no mesmo dia.
+- Na Simulação de escala: no SOM só entram Jonatan, Gustavo, Fernando e Carlos (lista `somPermitidos` no `escala.js`). Na Projeção/Iluminação entram todos. Ninguém é escalado nas duas funções no mesmo dia. Domingo de manhã só entram as equipes RDA, Rocha, Escolhidos e 3:16; domingo à noite, só Atos, Fortis, Revival e Danilo & Mayara (lista `equipesDomingo` no `escala.js`). A equipe de cada pessoa vem da coluna "Equipe" da planilha de disponibilidades ou, se ela não existir, do `equipePessoas` no `escala.js`.
 - Os cultos de dez/2026, jan/2027 e fev/2027 são os mesmos da escala do VIP, com a equipe em branco.
 
 ## Já preenchido
