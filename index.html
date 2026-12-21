@@ -204,6 +204,7 @@ h3.sec{font-size:clamp(30px,4vw,40px);margin:8px 0 14px;text-transform:lowercase
     <a href="#minha">Minha escala</a>
     <a href="#funcoes">Funções</a>
     <a href="#avisos">Avisos</a>
+    <a href="#oracao">Relógio de Oração</a>
     <a href="#servir">Servir no próximo mês</a>
     <a href="#lider">Área do líder</a>
   </div>
@@ -255,6 +256,23 @@ h3.sec{font-size:clamp(30px,4vw,40px);margin:8px 0 14px;text-transform:lowercase
       <div id="lider"></div>
     </section>
 
+    <section id="v-oracao" hidden>
+      <div class="head"><h2>relógio de oração</h2></div>
+      <p class="muted" style="max-width:640px;margin-bottom:22px">Separe pelo menos 15 minutos do seu dia e interceda por estes alvos.</p>
+      <h3 class="sec">alvos de oração</h3>
+      <div class="lst" id="alvosLista"></div>
+      <button class="btn main" id="oracaoGerar" type="button" style="margin-bottom:36px">Gerar imagem para compartilhar</button>
+      <h3 class="sec">pedidos de oração</h3>
+      <div style="max-width:640px">
+        <label class="fld">Seu nome (opcional)<input id="orNome" type="text" maxlength="60" autocomplete="off" placeholder="Pode deixar em branco"></label>
+        <label class="fld">Pedido de oração<textarea id="orTexto" maxlength="600" placeholder="Escreva aqui o seu pedido"></textarea></label>
+        <p class="muted" style="font-size:14px;margin:8px 0 14px">Os pedidos ficam visíveis para todos que abrirem esta página e permanecem aqui como histórico.</p>
+        <button class="btn main" id="orEnviar" type="button">Publicar pedido</button>
+        <p class="msg" id="orMsg" style="margin-top:12px" hidden></p>
+      </div>
+      <div class="lst" id="pedidosLista" style="margin:28px 0 36px"></div>
+    </section>
+
     <section id="v-servir" hidden>
       <div class="head"><h2>servir no próximo mês</h2></div>
       <aside class="contato" style="max-width:720px">
@@ -285,6 +303,19 @@ h3.sec{font-size:clamp(30px,4vw,40px);margin:8px 0 14px;text-transform:lowercase
     <p class="muted" id="arteInfo" style="font-size:14px"></p>
   </div>
   <div class="df"><span></span><button class="btn" id="arteFechar" type="button">Fechar</button></div>
+</dialog>
+
+<dialog id="dlgOra" aria-labelledby="oraT">
+  <div class="dh"><h3 id="oraT">relógio de oração</h3><p id="oraS">Imagem dos alvos de oração.</p></div>
+  <div class="db" style="display:grid;gap:12px;max-height:68vh;overflow:auto">
+    <img id="oraPrev" alt="Relógio de Oração" style="width:100%;border-radius:12px;display:none">
+    <p class="muted" id="oraMsg">Montando a imagem…</p>
+    <button class="btn main" id="oraZap" type="button" disabled>Compartilhar no WhatsApp</button>
+    <button class="btn" id="oraJpg" type="button" disabled>Salvar imagem (JPEG)</button>
+    <button class="btn" id="oraTxt" type="button">Copiar texto da mensagem</button>
+    <p class="muted" id="oraInfo" style="font-size:14px"></p>
+  </div>
+  <div class="df"><span></span><button class="btn" id="oraFechar" type="button">Fechar</button></div>
 </dialog>
 
 <dialog id="dlgEsc" aria-labelledby="escT">
@@ -1321,10 +1352,146 @@ $('#copiar').addEventListener('click', e => {
   try { navigator.clipboard.writeText(textoMes()).then(ok, () => { b.textContent = 'Não deu para copiar'; }); } catch(err){ b.textContent = 'Não deu para copiar'; }
 });
 
-const VIEWS = ['calendario','lista','minha','funcoes','avisos','servir','lider'];
+/* ---------- Relógio de Oração ---------- */
+const ALVOS_PADRAO = ['Orar pela liderança, pastores e líderes', 'Unidade', 'Dependência do Espírito Santo', 'Ambiente dos cultos', 'Novos voluntários (homens e mulheres)', 'Santidade e consagração', 'Compromisso, excelência e paixão', 'Zelo pela igreja e os equipamentos', 'Pelo nosso altar e estrutura do Backstage', 'Pela liderança do ministério'];
+const MSG_ORACAO_PADRAO = `❤️‍🔥 *ESTÁ ABERTO O NOSSO RELÓGIO DE ORAÇÃO!*
+
+A partir das 00:00 até as 23:59, está aberto o nosso Relógio de Oração. Um tempo separado para buscarmos a presença de Deus e intercedermos pelos ministérios, pela nossa igreja e por tudo aquilo que o Senhor tem confiado a nós.
+
+Não deixe esse momento passar! Separe pelo menos 15 minutos do seu dia, entre nesse propósito conosco e vamos juntos levantar um clamor. 
+
+Deus abençoe a todos! ❤️‍🔥`;
+const alvosOracao = () => (D.alvosOracao && D.alvosOracao.length ? D.alvosOracao : ALVOS_PADRAO);
+const msgOracao = () => D.mensagemOracao || MSG_ORACAO_PADRAO;
+$('#alvosLista').innerHTML = alvosOracao().map((t, i) => `<div class="row"><span><b>${i + 1}.</b> ${esc(t)}</span></div>`).join('');
+
+async function montaImagemOracao(){
+  try { await document.fonts.ready; } catch(e){}
+  const T = (D.temas || {})[mes] || {}, FF = getComputedStyle(document.body).fontFamily;
+  const W = 1080, H = 1920, P = 64, ouro = T.ouro || '#8b63f0', vinho = T.vinho || '#07060d', topo = T.topo || ['#05040a', '#1c1244'];
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const ls = v => { if ('letterSpacing' in ctx) ctx.letterSpacing = v + 'px'; };
+  const txt = (t, x, y, px, peso, cor, maxW, align = 'center') => {
+    let f = px; ctx.textAlign = align; ctx.fillStyle = cor; ctx.textBaseline = 'middle';
+    do { ctx.font = `${peso} ${f}px ${FF}`; f -= 1; } while (maxW && ctx.measureText(t).width > maxW && f > 12);
+    ctx.fillText(t, x, y);
+  };
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, topo[0]); g.addColorStop(1, topo[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const glow = (x, y, r, a) => { const gg = ctx.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, `rgba(110,70,230,${a})`); gg.addColorStop(1, 'rgba(110,70,230,0)'); ctx.fillStyle = gg; ctx.fillRect(0, 0, W, H); };
+  glow(W, 0, 700, .3); glow(0, H, 800, .35);
+  const logo = await carregaImg('logo-branca.png');
+  if (logo){ const lh = 70, lw = lh * logo.width / logo.height; ctx.drawImage(logo, P, 70, lw, lh); }
+  txt('BACKSTAGE', W - P, 105, 40, 800, ouro, 420, 'right');
+  ctx.fillStyle = ouro; ctx.fillRect(P, 170, W - P * 2, 2);
+  txt('RELÓGIO DE', W / 2, 300, 100, 800, '#ffffff', W - P * 2);
+  txt('ORAÇÃO', W / 2, 440, 160, 900, '#8e68f2', W - P * 2);
+  ls(10); txt('ALVOS DE ORAÇÃO', W / 2, 562, 28, 500, '#d6d0ee', W - P * 2); ls(0);
+  const alvos = alvosOracao().slice(0, 10), RH = 104, GAP = 14, y0 = 628, A = mixHex(vinho, '#000000', .32);
+  alvos.forEach((t, i) => {
+    const y = y0 + i * (RH + GAP);
+    ctx.save(); rrect(P, y, W - P * 2, RH, 24, ctx); ctx.fillStyle = A; ctx.fill(); ctx.strokeStyle = '#3a3560'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    const cx = P + 56, cy = y + RH / 2, bg = ctx.createLinearGradient(cx - 34, cy - 34, cx + 34, cy + 34); bg.addColorStop(0, '#3426a0'); bg.addColorStop(1, '#5b3fd6');
+    ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fillStyle = bg; ctx.fill();
+    txt(String(i + 1), cx, cy + 1, 34, 800, '#ffffff', 56);
+    txt(t, P + 116, cy, 40, 700, '#ffffff', W - P * 2 - 116 - 28, 'left');
+  });
+  ls(4); txt('SEPARE PELO MENOS 15 MINUTOS DO SEU DIA', W / 2, H - 78, 24, 500, '#d6d0ee', W - P * 2); ls(0);
+  return cv;
+}
+const dlgOra = $('#dlgOra');
+let oraAtual = null, oraPrevUrl = '';
+async function abrirOracao(){
+  oraAtual = null;
+  $('#oraMsg').textContent = 'Montando a imagem…'; $('#oraMsg').hidden = false; $('#oraPrev').style.display = 'none';
+  $('#oraZap').disabled = true; $('#oraJpg').disabled = true; $('#oraInfo').textContent = 'Ao compartilhar, escolha o WhatsApp e depois o grupo. O texto da mensagem também é copiado: se o WhatsApp abrir só com a imagem, cole o texto na legenda.';
+  try { if (!dlgOra.open) dlgOra.showModal(); } catch(e){ dlgOra.setAttribute('open', ''); }
+  try {
+    const cv = await montaImagemOracao();
+    const jpg = await new Promise(r => cv.toBlob(r, 'image/jpeg', .92));
+    oraAtual = {jpg, nome: 'Relogio-de-Oracao-Backstage'};
+    if (oraPrevUrl) URL.revokeObjectURL(oraPrevUrl);
+    oraPrevUrl = URL.createObjectURL(jpg); $('#oraPrev').src = oraPrevUrl; $('#oraPrev').style.display = 'block';
+    $('#oraMsg').hidden = true; $('#oraZap').disabled = false; $('#oraJpg').disabled = false;
+  } catch(e){ $('#oraMsg').textContent = 'Não foi possível montar a imagem agora. Tente de novo.'; }
+}
+async function compartilhaOracao(){
+  if (!oraAtual) return;
+  try { navigator.clipboard.writeText(msgOracao()).catch(() => {}); } catch(e){}
+  const arq = new File([oraAtual.jpg], oraAtual.nome + '.jpg', {type: 'image/jpeg'});
+  try {
+    if (navigator.canShare && navigator.canShare({files: [arq]})){ await navigator.share({files: [arq], text: msgOracao()}); return; }
+  } catch(e){ if (e && e.name === 'AbortError') return; }
+  await salvaArquivo(oraAtual.jpg, oraAtual.nome + '.jpg', false);
+  window.open('https://wa.me/?text=' + encodeURIComponent(msgOracao()), '_blank');
+  $('#oraInfo').textContent = 'A imagem foi baixada e o WhatsApp abriu com o texto. Escolha o grupo e anexe a imagem.';
+}
+$('#oracaoGerar').addEventListener('click', abrirOracao);
+$('#oraZap').addEventListener('click', compartilhaOracao);
+$('#oraJpg').addEventListener('click', () => { if (oraAtual) salvaArquivo(oraAtual.jpg, oraAtual.nome + '.jpg', true); });
+$('#oraTxt').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(msgOracao()); $('#oraInfo').textContent = 'Texto copiado. É só colar na conversa.'; }
+  catch(e){ $('#oraInfo').textContent = 'Não consegui copiar. Segure o texto e copie manualmente.'; }
+});
+$('#oraFechar').addEventListener('click', () => { try { dlgOra.close(); } catch(e){ dlgOra.removeAttribute('open'); } });
+dlgOra.addEventListener('click', e => { if (e.target === dlgOra) dlgOra.close(); });
+
+/* pedidos de oração: no Supabase (todos veem) ou, sem banco, só neste aparelho */
+let pedidos = [], pedidosCarregou = false;
+const LS_PEDIDOS = 'backstage:pedidos';
+const lePedidosLocal = () => { try { return JSON.parse(localStorage.getItem(LS_PEDIDOS) || '[]'); } catch(e){ return []; } };
+function renderPedidos(){
+  const el = $('#pedidosLista');
+  const nota = sb ? '' : '<p class="muted" style="font-size:14px;margin-bottom:10px">O banco de dados ainda não está ligado: por enquanto os pedidos ficam só neste aparelho.</p>';
+  el.innerHTML = nota + (pedidos.length ? pedidos.map(p => {
+    const quando = new Date(p.criado_em).toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+    return `<div class="row" style="align-items:flex-start"><span style="min-width:0;flex:1"><b>${esc(p.nome || 'Anônimo')}</b> <span class="muted">· ${esc(quando)}</span><br><span style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.pedido)}</span></span>${sb && lider ? `<button class="btn" data-orac-del="${esc(String(p.id))}" type="button" style="min-height:34px;padding:0 14px">Apagar</button>` : ''}</div>`;
+  }).join('') : '<p class="muted">Nenhum pedido publicado ainda.</p>');
+}
+async function carregaPedidos(){
+  if (sb){
+    const r = await sb.from('pedidos_oracao').select('id,nome,pedido,criado_em').order('criado_em', {ascending: false}).limit(200);
+    if (!r.error){ pedidos = r.data || []; pedidosCarregou = true; }
+    else if (!pedidosCarregou){ $('#pedidosLista').innerHTML = '<p class="muted">Não foi possível carregar os pedidos agora.</p>'; return; }
+  } else pedidos = lePedidosLocal();
+  renderPedidos();
+}
+async function enviaPedido(){
+  const nome = $('#orNome').value.trim().slice(0, 60), texto = $('#orTexto').value.trim().slice(0, 600), msg = $('#orMsg');
+  const aviso = t => { msg.textContent = t; msg.hidden = false; };
+  if (!texto){ aviso('Escreva o seu pedido de oração.'); return; }
+  const btn = $('#orEnviar'); btn.disabled = true;
+  try {
+    if (sb){
+      const r = await sb.from('pedidos_oracao').insert({nome: nome || null, pedido: texto});
+      if (r.error){
+        const semTabela = r.error.code === 'PGRST205' || r.error.code === '42P01';
+        aviso(semTabela ? 'Falta criar a tabela de pedidos no Supabase (rode o SQL de oração). Avise a liderança.' : 'Não foi possível publicar agora. Tente de novo.');
+        return;
+      }
+    } else {
+      const lista = lePedidosLocal(); lista.unshift({id: Date.now(), nome: nome || null, pedido: texto, criado_em: new Date().toISOString()});
+      try { localStorage.setItem(LS_PEDIDOS, JSON.stringify(lista.slice(0, 200))); } catch(e){}
+    }
+    $('#orTexto').value = ''; aviso('Pedido publicado. Estamos orando com você!');
+    await carregaPedidos();
+  } finally { btn.disabled = false; }
+}
+$('#orEnviar').addEventListener('click', enviaPedido);
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('button[data-orac-del]');
+  if (!b || !sb || !lider) return;
+  if (!confirm('Apagar este pedido de oração?')) return;
+  const r = await sb.from('pedidos_oracao').delete().eq('id', b.dataset.oracDel);
+  if (r.error){ alert('Não foi possível apagar agora.'); return; }
+  await carregaPedidos();
+});
+
+const VIEWS = ['calendario','lista','minha','funcoes','avisos','oracao','servir','lider'];
 function rota(){
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'calendario';
   VIEWS.forEach(x => { $('#v-' + x).hidden = x !== v; });
+  if (v === 'oracao') carregaPedidos();
   document.querySelectorAll('.tabs a').forEach(a => {
     if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -1349,7 +1516,7 @@ tudo(); renderFuncoes(); renderAvisos(); rota();
 if (sb){
   sb.auth.onAuthStateChange((_ev, ses) => {
     sessao = ses;
-    setTimeout(async () => { await carregaLider(); renderLider(); }, 0);
+    setTimeout(async () => { await carregaLider(); renderLider(); renderPedidos(); }, 0);
   });
   atualizaTudo();
 }
