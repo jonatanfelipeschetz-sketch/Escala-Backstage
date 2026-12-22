@@ -125,3 +125,40 @@ drop policy if exists "cfg: lider tudo" on public.configuracoes;
 create policy "cfg: lider tudo" on public.configuracoes for all to authenticated
   using (public.eh_lider()) with check (public.eh_lider());
 grant select, insert, update, delete on public.configuracoes to authenticated;
+
+-- 10) Relógio de Oração: pedidos de oração (todos veem e podem publicar; só líderes apagam)
+create table if not exists public.pedidos_oracao (
+  id        bigint generated always as identity primary key,
+  nome      text check (nome is null or char_length(nome) <= 60),
+  pedido    text not null check (char_length(btrim(pedido)) between 1 and 600),
+  criado_em timestamptz not null default now()
+);
+alter table public.pedidos_oracao enable row level security;
+drop policy if exists "oracao: todos veem"  on public.pedidos_oracao;
+drop policy if exists "oracao: todos pedem" on public.pedidos_oracao;
+drop policy if exists "oracao: lider apaga" on public.pedidos_oracao;
+create policy "oracao: todos veem"  on public.pedidos_oracao for select to anon, authenticated using (true);
+create policy "oracao: todos pedem" on public.pedidos_oracao for insert to anon, authenticated with check (true);
+create policy "oracao: lider apaga" on public.pedidos_oracao for delete to authenticated using (public.eh_lider());
+grant select, insert on public.pedidos_oracao to anon, authenticated;
+grant delete on public.pedidos_oracao to authenticated;
+
+-- 11) Aniversariantes (todos veem; só líderes adicionam e apagam). Guarda só dia e mês.
+create table if not exists public.aniversariantes (
+  id        bigint generated always as identity primary key,
+  nome      text     not null check (char_length(btrim(nome)) between 1 and 60),
+  dia       smallint not null,
+  mes       smallint not null check (mes between 1 and 12),
+  criado_em timestamptz not null default now(),
+  check (dia >= 1 and dia <= case when mes = 2 then 29 when mes in (4, 6, 9, 11) then 30 else 31 end)
+);
+create unique index if not exists aniversariantes_unico on public.aniversariantes (lower(nome), dia, mes);
+alter table public.aniversariantes enable row level security;
+drop policy if exists "niver: todos veem"    on public.aniversariantes;
+drop policy if exists "niver: lider adiciona" on public.aniversariantes;
+drop policy if exists "niver: lider apaga"   on public.aniversariantes;
+create policy "niver: todos veem"     on public.aniversariantes for select to anon, authenticated using (true);
+create policy "niver: lider adiciona" on public.aniversariantes for insert to authenticated with check (public.eh_lider());
+create policy "niver: lider apaga"    on public.aniversariantes for delete to authenticated using (public.eh_lider());
+grant select on public.aniversariantes to anon, authenticated;
+grant insert, delete on public.aniversariantes to authenticated;

@@ -98,6 +98,10 @@ window.ESCALA = {
     "Dúvidas entrar em contato com a liderança."
   ],
 
+  // Aniversariantes: os líderes cadastram pelo próprio site (precisa do Supabase).
+  // Opcional: nomes fixos aqui também aparecem na aba. Ex.: { nome: "Fulano", dia: 5, mes: 12 }
+  aniversariantes: [],
+
   versiculoAvisos: {
     texto: "“Tudo o que fizerem, façam de todo o coração, como para o Senhor.”",
     ref: "Colossenses 3:23"
