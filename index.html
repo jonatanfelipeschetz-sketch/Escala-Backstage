@@ -167,6 +167,10 @@ h3.sec{font-size:clamp(30px,4vw,40px);margin:8px 0 14px;text-transform:lowercase
   .culto{grid-template-columns:64px minmax(0,1fr)}.dd .n{font-size:42px}
   .item{padding:16px}.logo{height:30px}
 }
+.sv-grupo{border:1px solid rgba(139,99,240,.35);border-radius:16px;padding:14px 16px;margin:14px 0;min-width:0}
+.sv-grupo legend{padding:0 6px;font-weight:700}
+.sv-op{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+.sv-op input{width:22px;height:22px;accent-color:#8b63f0;flex:none}
 </style>
 <script src="escala.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -306,8 +310,23 @@ h3.sec{font-size:clamp(30px,4vw,40px);margin:8px 0 14px;text-transform:lowercase
         <p class="muted">Ser voluntário é fazer parte do que Deus está construindo em cada culto. Em especial aqui na Sara Itajaí.</p>
         <p class="muted">Se você deseja ajudar, servir e viver a igreja de forma prática, esse formulário é para você!</p>
         <p style="font-weight:700;margin-bottom:20px">Servir é um privilégio. 💜</p>
-        <a class="btn main" href="https://forms.gle/aQaRFZsvWQ6xubN59" target="_blank" rel="noopener">Abrir o formulário em outra aba</a>
-      </aside>
+        </aside>
+      <form id="svForm" style="max-width:720px;margin-top:24px">
+        <h3 class="sec" id="svTitulo">indisponibilidades</h3>
+        <label class="fld">Nome completo *<select id="svNome" required></select></label>
+        <label class="fld" id="svNomeNovoL" hidden>Digite seu nome completo *<input id="svNomeNovo" type="text" maxlength="60" autocomplete="name"></label>
+        <label class="fld">Equipe *<select id="svEquipe" required></select></label>
+        <label class="fld" id="svEquipeNovaL" hidden>Nome da equipe *<input id="svEquipeNova" type="text" maxlength="40"></label>
+        <div id="svDatas"></div>
+        <label class="sv-op" style="margin:8px 0 4px"><input type="checkbox" id="svTodas"> Posso servir em todas as datas</label>
+        <button class="btn main" id="svEnviar" type="submit" style="margin-top:12px">Enviar respostas</button>
+        <p class="msg" id="svMsg" role="status" style="margin-top:12px" hidden></p>
+      </form>
+      <div class="contato" style="max-width:720px;margin-top:24px">
+        <p style="font-weight:700;margin-bottom:8px">Obrigado pelo seu servir!!!</p>
+        <p class="muted">Você faz parte da geração que irá sarar Itajaí através da sua disponibilidade, disposição e desejo de transmitir a outros.</p>
+        <p>Vista sua camiseta e nos vemos nas próximas escalas 🙏🏼❤️‍🔥</p>
+      </div>
     </section>
 
 
@@ -440,7 +459,6 @@ const SBC = C.supabase || {};
 let sb = null;
 try { if (SBC.url && SBC.anonKey && window.supabase) sb = window.supabase.createClient(SBC.url, SBC.anonKey); } catch(e){ sb = null; }
 let sessao = null, lider = null, trocasLider = [], liderErro = '', ultimaAprovada = null;
-let planilhaLink = '';
 let simCfg = {max: 6}, simRes = null, simMsg = '';
 let subLider = 'trocas', visDisp = 'pessoa', dispRows = [], dispErro = '', importMsg = '';
 let aprovadas = [], publicada = [];     // trocas aprovadas (mudam a escala)
@@ -1014,9 +1032,7 @@ async function carregaLider(){
   const t = await sb.from('trocas').select('*').order('criado_em', {ascending: false}).limit(100);
   if (!t.error) trocasLider = t.data || [];
   const dd = await sb.from('disponibilidades').select('*').order('nome', {ascending: true});
-  const cf = await sb.from('configuracoes').select('chave,valor').eq('chave', 'planilha_respostas');
-  planilhaLink = (!cf.error && (cf.data || [])[0] && cf.data[0].valor) || planilhaLink;
-  dispErro = dd.error ? 'A tabela de disponibilidades ainda não existe no Supabase. Rode o supabase.sql atualizado (veja o README).' : '';
+  dispErro = dd.error ? 'A tabela de indisponibilidades ainda não existe no Supabase. Rode o supabase.sql atualizado (veja o README).' : '';
   dispRows = dd.error ? [] : (dd.data || []);
 }
 const dataTr = t => { const d = pd(t.culto_data); return `${CURTO[d.getDay()]} ${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -1066,148 +1082,53 @@ function renderLider(){
       <button class="btn" id="sair" style="min-height:36px;padding:0 14px">Sair</button></p>
     <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
       <button class="btn ${subLider === 'trocas' ? 'main' : ''}" data-sub="trocas">Trocas${pend.length ? ' (' + pend.length + ')' : ''}</button>
-      <button class="btn ${subLider === 'disp' ? 'main' : ''}" data-sub="disp">Disponibilidades</button>
+      <button class="btn ${subLider === 'disp' ? 'main' : ''}" data-sub="disp">Indisponibilidades</button>
       <button class="btn ${subLider === 'sim' ? 'main' : ''}" data-sub="sim">Simulação de escala</button>
     </div>
     ${subLider === 'disp' ? dispHtml() : subLider === 'sim' ? simHtml() : trocasHtml}`;
 }
 
-/* ---------- Disponibilidades (respostas do formulário de indisponibilidades) ---------- */
-function parseTabela(texto){
-  const t = String(texto).replace(/^\uFEFF/, '');
-  const primeira = t.split(/\r?\n/)[0] || '';
-  const sep = primeira.includes('\t') ? '\t' : (primeira.split(';').length > primeira.split(',').length ? ';' : ',');
-  const rows = []; let cur = [], campo = '', asp = false;
-  for (let i = 0; i < t.length; i++){
-    const ch = t[i];
-    if (asp){ if (ch === '"'){ if (t[i + 1] === '"'){ campo += '"'; i++; } else asp = false; } else campo += ch; }
-    else if (ch === '"') asp = true;
-    else if (ch === sep){ cur.push(campo); campo = ''; }
-    else if (ch === '\n' || ch === '\r'){ if (ch === '\r' && t[i + 1] === '\n') i++; cur.push(campo); rows.push(cur); cur = []; campo = ''; }
-    else campo += ch;
-  }
-  if (campo || cur.length){ cur.push(campo); rows.push(cur); }
-  return rows.filter(r => r.some(c => String(c).trim()));
-}
-const parseTs = v => { const m = String(v || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/); return m ? new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) : null; };
-function dataIso(ts, d, m){
-  let ano = ts.getFullYear();
-  if (new Date(ano, m - 1, d) < new Date(ts.getTime() - 45 * 864e5)) ano++;
-  return `${ano}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-function interpretaRespostas(rows){
-  const h = rows[0].map(norm);
-  const iTs = h.findIndex(x => x.startsWith('carimbo')), iNome = h.findIndex(x => x === 'nome'), iEq = h.findIndex(x => x.includes('equipe'));
-  const iDatas = h.map((x, i) => x.includes('nao pode') ? i : -1).filter(i => i >= 0);
-  if (iNome < 0 || !iDatas.length) throw new Error('Não achei as colunas "Nome" e "Quais dias você NÃO PODE de servir?". Copie a aba de respostas inteira, com a linha de títulos.');
-  const roster = pessoasEquipe();
-  const casa = nome => {
-    const k = nChave(nome), exato = roster.find(n => nChave(n) === k); if (exato) return exato;
-    const parc = roster.filter(n => nChave(n).startsWith(k + ' ') || k.startsWith(nChave(n) + ' '));
-    return parc.length === 1 ? parc[0] : nome.trim();
-  };
-  const respostas = rows.slice(1).map(r => ({ts: parseTs(r[iTs]) || new Date(0), nome: String(r[iNome] || '').trim(), equipe: iEq >= 0 ? String(r[iEq] || '').trim() : '',
-    datas: iDatas.flatMap(i => [...String(r[i] || '').matchAll(/(\d{1,2})[.\/-](\d{1,2})/g)].map(m => [m[1], m[2]]))})).filter(r => r.nome).sort((a, b) => a.ts - b.ts);
-  const pessoas = new Map();
-  respostas.forEach(r => {
-    const nome = casa(r.nome), k = nChave(nome);
-    const p = pessoas.get(k) || {nome, equipe: '', ts: r.ts, meses: new Map()};
-    p.nome = nome; if (r.equipe) p.equipe = r.equipe; p.ts = r.ts;
-    const porMes = new Map();
-    r.datas.forEach(([d, m]) => { const iso = dataIso(r.ts, +d, +m), mk = iso.slice(0, 7); (porMes.get(mk) || porMes.set(mk, new Set()).get(mk)).add(iso); });
-    porMes.forEach((set, mk) => p.meses.set(mk, set));
-    pessoas.set(k, p);
-  });
-  const agora = new Date().toISOString();
-  return [...pessoas.entries()].map(([k, p]) => ({nome_chave: k, nome: p.nome, equipe: p.equipe || null, respondido_em: p.ts.getTime() ? p.ts.toISOString() : null,
-    datas: [...new Set([...p.meses.values()].flatMap(s => [...s]))].sort(), atualizado_em: agora}));
-}
-async function gravaRespostas(texto){
-  const lin = interpretaRespostas(parseTabela(texto));
-  if (!lin.length) throw new Error('Nenhuma resposta encontrada.');
-  const r = await sb.from('disponibilidades').upsert(lin, {onConflict: 'nome_chave'});
-  if (r.error) throw new Error('Não foi possível salvar. Confira se o supabase.sql atualizado foi executado.');
-  return lin.length;
-}
-async function importaRespostas(){
-  const arq = $('#dpArq') && $('#dpArq').files[0];
-  let texto = ($('#dpTexto') && $('#dpTexto').value) || '';
-  if (!texto.trim() && arq) texto = await arq.text();
-  if (!texto.trim()){ importMsg = 'Escolha o arquivo CSV ou cole as respostas copiadas da planilha.'; renderLider(); return; }
-  try { importMsg = `Pronto: ${await gravaRespostas(texto)} pessoas atualizadas.`; await atualizaTudo(); }
-  catch(e){ importMsg = e.message || 'Não foi possível ler as respostas.'; renderLider(); }
-}
-async function importaDaPlanilha(){
-  const link = (($('#dpLink') || {}).value || planilhaLink || '').trim();
-  const m = link.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
-  if (!m){ importMsg = 'Cole o link da planilha de respostas (o endereço do Google Planilhas).'; renderLider(); return; }
-  const gid = (link.match(/[#?&]gid=(\d+)/) || [])[1], id = m[1], aba = D.abaRespostas || 'Respostas ao formulário 1';
-  const urls = [
-    `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv${gid ? '&gid=' + gid : '&sheet=' + encodeURIComponent(aba)}`,
-    `https://docs.google.com/spreadsheets/d/${id}/export?format=csv${gid ? '&gid=' + gid : ''}`
-  ];
-  importMsg = 'Buscando as respostas na planilha…'; renderLider();
-  let texto = '';
-  for (const u of urls){
-    try { const r = await fetch(u, {credentials: 'omit'}); if (!r.ok) continue; const t = await r.text(); if (/^\s*<(!doctype|html)/i.test(t)) continue; texto = t; break; } catch(e){}
-  }
-  if (!texto){ importMsg = 'Não consegui abrir a planilha. Confira se o compartilhamento está em "Qualquer pessoa com o link" (leitor) ou use a importação manual abaixo.'; renderLider(); return; }
-  try {
-    const n = await gravaRespostas(texto);
-    if (link !== planilhaLink){ planilhaLink = link; await sb.from('configuracoes').upsert([{chave: 'planilha_respostas', valor: link}], {onConflict: 'chave'}); }
-    importMsg = `Pronto: ${n} pessoas atualizadas a partir da planilha.`; await atualizaTudo();
-  } catch(e){ importMsg = e.message || 'Não foi possível ler as respostas.'; renderLider(); }
-}
+/* ---------- Indisponibilidades (respostas do formulário da aba Servir) ---------- */
+const respondeuMes = (r, m) => (r.meses || []).includes(m) || (r.datas || []).some(d => String(d).startsWith(m));
 async function limpaDisp(){
-  if (!sb || !confirm('Apagar todas as disponibilidades importadas? Você poderá importar de novo depois.')) return;
+  if (!sb || !confirm('Apagar todas as respostas do formulário? Não dá para desfazer.')) return;
   const r = await sb.from('disponibilidades').delete().neq('nome_chave', '__nenhum__');
-  importMsg = r.error ? 'Não foi possível limpar agora.' : 'Dados importados apagados.';
+  importMsg = r.error ? 'Não foi possível limpar agora.' : 'Respostas apagadas.';
   simRes = null;
   await atualizaTudo();
 }
 function dispHtml(){
   if (dispErro) return `<p class="muted">${esc(dispErro)}</p>`;
   const nomeMes = `${MESES[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`;
-  const respondeu = new Map(dispRows.map(r => [nChave(r.nome), r]));
+  const doFiltro = dispRows.filter(r => respondeuMes(r, mes));
+  const respondeu = new Map(doFiltro.map(r => [nChave(r.nome), r]));
   const dm2 = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
   const indisp = r => (r.datas || []).filter(d => String(d).startsWith(mes));
   const aviso = importMsg ? `<p class="msg" style="margin-top:10px">${esc(importMsg)}</p>` : '';
-  const importar = `<div style="display:grid;gap:10px;max-width:640px;margin-bottom:14px">
-      <label class="fld">Link da planilha de respostas<input id="dpLink" type="url" value="${esc(planilhaLink)}" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn main" data-planilha="1" type="button">Importar da planilha</button>
-        <button class="btn" data-limpar="1" type="button">Limpar dados importados</button></div>
-      <p class="muted" style="font-size:14px">A planilha precisa estar com acesso "Qualquer pessoa com o link". Se tiver várias abas, cole o link com a aba de respostas aberta.</p>${aviso}</div>
-    <details style="margin-bottom:24px"><summary class="btn" style="display:inline-flex;cursor:pointer">Importação manual (CSV ou colar)</summary>
-    <div style="display:grid;gap:10px;margin-top:14px;max-width:640px">
-      <p class="muted" style="font-size:14px">Na planilha de respostas: <b>Arquivo → Fazer download → .csv</b> e escolha o arquivo aqui. Ou selecione tudo na planilha, copie e cole abaixo.</p>
-      <input type="file" id="dpArq" accept=".csv,text/csv,text/plain">
-      <textarea id="dpTexto" rows="4" placeholder="…ou cole aqui as respostas copiadas da planilha"></textarea>
-      <button class="btn" data-importar="1" type="button" style="justify-self:start">Importar respostas</button></div></details>`;
   const toggle = `<div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap">
     <button class="btn ${visDisp === 'pessoa' ? 'main' : ''}" data-vis="pessoa">Por pessoa</button>
     <button class="btn ${visDisp === 'culto' ? 'main' : ''}" data-vis="culto">Por culto</button></div>`;
-  const topo = `<p class="muted" style="margin-bottom:16px">Mês exibido: <b>${esc(nomeMes)}</b> (troque o mês lá em cima). ${dispRows.length} ${dispRows.length === 1 ? 'resposta' : 'respostas'} no total.</p>`;
+  const topo = `<p class="muted" style="margin-bottom:16px">Mês exibido: <b>${esc(nomeMes)}</b> (troque o mês lá em cima). ${doFiltro.length} ${doFiltro.length === 1 ? 'resposta' : 'respostas'} neste mês.</p>${aviso}`;
   const roster = pessoasEquipe();
   let corpo = '';
   if (visDisp === 'pessoa'){
     const naoResp = roster.filter(n => !respondeu.has(nChave(n)));
-    corpo = `<div class="lst">${dispRows.length ? dispRows.map(r => { const ds = indisp(r);
+    corpo = `<div class="lst">${doFiltro.length ? doFiltro.map(r => { const ds = indisp(r);
       const conf = todos.filter(c => ds.includes(c.data) && Object.values(c.equipe).some(p => nChave(p) === nChave(r.nome))).map(c => c.data);
       return `<div class="row" style="align-items:flex-start"><span><b>${esc(r.nome)}</b>${r.equipe ? ` <span class="muted">${esc(r.equipe)}</span>` : ''}${roster.some(n => nChave(n) === nChave(r.nome)) ? '' : ' <span class="tag nao">nome fora da lista</span>'}</span>
-        <span style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">${ds.length ? ds.map(d => `<span class="tag ${conf.includes(d) ? 'nao' : ''}" title="${conf.includes(d) ? 'Escalado nesta data' : ''}">${dm2(d)}${conf.includes(d) ? ' ⚠' : ''}</span>`).join('') : '<span class="muted">Disponível o mês todo</span>'}</span></div>`; }).join('') : '<p class="muted">Ainda não há respostas importadas.</p>'}</div>
-      ${dispRows.length && naoResp.length ? `<h3 class="sec">ainda não responderam</h3><p class="muted">${naoResp.map(esc).join(', ')}</p>` : ''}
+        <span style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">${ds.length ? ds.map(d => `<span class="tag ${conf.includes(d) ? 'nao' : ''}" title="${conf.includes(d) ? 'Escalado nesta data' : ''}">${dm2(d)}${conf.includes(d) ? ' ⚠' : ''}</span>`).join('') : '<span class="muted">Disponível o mês todo</span>'}</span></div>`; }).join('') : '<p class="muted">Ainda não há respostas para este mês.</p>'}</div>
+      ${naoResp.length ? `<h3 class="sec">ainda não responderam</h3><p class="muted">${naoResp.map(esc).join(', ')}</p>` : ''}
       <p class="muted" style="margin-top:16px;font-size:14px">⚠ marca uma data em que a pessoa está indisponível mas já está escalada.</p>`;
   } else {
     const cultos = doMes().filter(c => !c.semEscala);
     corpo = `<div class="lst">${cultos.map(c => {
-      const nao = dispRows.filter(r => (r.datas || []).includes(c.data)), naoK = new Set(nao.map(r => nChave(r.nome)));
-      const livres = dispRows.filter(r => !naoK.has(nChave(r.nome)));
+      const nao = doFiltro.filter(r => (r.datas || []).includes(c.data)), naoK = new Set(nao.map(r => nChave(r.nome)));
+      const livres = doFiltro.filter(r => !naoK.has(nChave(r.nome)));
       const conf = Object.values(c.equipe).filter(p => naoK.has(nChave(p)));
       return `<div class="row" style="align-items:flex-start"><span><b>${esc(dataLonga(c))}</b><br><span class="muted">${esc(c.culto)}${c.horario ? ', chegada às ' + esc(hLabel(c.horario)) : ''}</span>${conf.length ? `<br><span class="tag nao">⚠ escalado e indisponível: ${conf.map(esc).join(', ')}</span>` : ''}</span>
         <span style="max-width:62%;text-align:right"><span class="muted">Indisponíveis (${nao.length}):</span> ${nao.length ? nao.map(r => esc(r.nome)).join(', ') : '—'}<br><span class="muted">Disponíveis (${livres.length}):</span> ${livres.length ? livres.map(r => esc(r.nome)).join(', ') : '—'}</span></div>`; }).join('') || '<p class="muted">Sem cultos neste mês.</p>'}</div>`;
   }
-  return importar + topo + toggle + corpo;
+  return topo + toggle + corpo + (dispRows.length ? '<button class="btn" data-limpar="1" type="button" style="margin-top:28px">Apagar todas as respostas</button>' : '');
 }
 
 /* ---------- Simulação de escala (aleatória, a partir das disponibilidades) ---------- */
@@ -1217,7 +1138,7 @@ function simulaEscala(cfg){
   const eqCfg = n => { const e = Object.entries(D.equipePessoas || {}).find(([k]) => nChave(k) === nChave(n)); return e ? e[1] : ''; };
   const pessoas = pessoasEquipe().map(n => {
     const r = dispRows.find(x => nChave(x.nome) === nChave(n));
-    return {nome: n, k: nChave(n), som: somOk.has(nChave(n)), respondeu: !!r, equipe: nChave((r && r.equipe) || eqCfg(n) || ''), indisp: new Set(r ? (r.datas || []).map(String) : [])};
+    return {nome: n, k: nChave(n), som: somOk.has(nChave(n)), respondeu: !!r && respondeuMes(r, mes), equipe: nChave((r && r.equipe) || eqCfg(n) || ''), indisp: new Set(r ? (r.datas || []).map(String) : [])};
   });
   const cultos = doMes().filter(c => !c.semEscala);
   const turnos = cultos.map(c => pd(c.data).getDay() === 0 ? (/manha/.test(norm(c.culto)) ? 'manha' : /noite/.test(norm(c.culto)) ? 'noite' : '') : '');
@@ -1274,7 +1195,7 @@ function simHtml(){
     <label class="fld">Máximo de vezes por pessoa no mês (SOM e Projeção/Iluminação somados) ${num('simMax', simCfg.max, 1, 31)}</label>
     <button class="btn main" data-simular="1" type="button" style="justify-self:start">${simRes && simRes.mes === mes ? 'Gerar de novo' : 'Gerar simulação'}</button></div>`;
   const eqD = D.equipesDomingo || {};
-  const regras = `<p class="muted" style="font-size:14px;margin-bottom:20px">Mês: <b>${esc(nomeMes)}</b> (troque o mês lá em cima). Regras: 1 pessoa no SOM e 1 na Projeção/Iluminação por culto. No SOM só entram ${esc((D.somPermitidos || []).join(', '))}. Na Projeção/Iluminação entram todos. Ninguém é escalado em data indisponível, nem nas duas funções no mesmo dia. Domingo de manhã só entram as equipes ${esc((eqD.manha || []).join(', '))}; domingo à noite só ${esc((eqD.noite || []).join(', '))} (a equipe de cada pessoa vem da planilha de disponibilidades ou de equipePessoas no escala.js). Quem não respondeu a disponibilidade conta como disponível o mês todo, e sem equipe informada entra nos cultos de domingo de manhã e à noite.${dispErro ? ' (' + esc(dispErro) + ')' : ''}</p>`;
+  const regras = `<p class="muted" style="font-size:14px;margin-bottom:20px">Mês: <b>${esc(nomeMes)}</b> (troque o mês lá em cima). Regras: 1 pessoa no SOM e 1 na Projeção/Iluminação por culto. No SOM só entram ${esc((D.somPermitidos || []).join(', '))}. Na Projeção/Iluminação entram todos. Ninguém é escalado em data indisponível, nem nas duas funções no mesmo dia. Domingo de manhã só entram as equipes ${esc((eqD.manha || []).join(', '))}; domingo à noite só ${esc((eqD.noite || []).join(', '))} (a equipe de cada pessoa vem do formulário de indisponibilidades ou de equipePessoas no escala.js). Quem não respondeu o formulário conta como disponível o mês todo, e sem equipe informada entra nos cultos de domingo de manhã e à noite.${dispErro ? ' (' + esc(dispErro) + ')' : ''}</p>`;
   const aviso = jaPub ? `<p class="muted" style="margin-bottom:14px">Já existe escala publicada em ${esc(nomeMes)} (${jaPub} vagas). <button class="btn" data-despublicar="1" style="min-height:34px;padding:0 14px;margin-left:6px">Remover escala publicada</button></p>` : '';
   const msg = simMsg ? `<p class="msg" style="margin-bottom:14px">${esc(simMsg)}</p>` : '';
   let corpo = '';
@@ -1292,7 +1213,7 @@ function simHtml(){
       <p class="muted" style="margin-bottom:6px">Vezes por pessoa: ${r.contagem.map(x => esc(x.nome) + ' ' + x.n).join(' · ')}.</p>
       ${r.foraRegra.length ? `<p class="muted" style="margin-bottom:6px">Equipe fora das listas de domingo (não entram nos cultos de domingo de manhã e à noite): ${r.foraRegra.map(esc).join(', ')}.</p>` : ''}
       ${r.semEquipe.length ? `<p class="muted" style="margin-bottom:6px">Sem equipe informada (entram em qualquer culto de domingo): ${r.semEquipe.map(esc).join(', ')}.</p>` : ''}
-      ${r.semResposta.length ? `<p class="muted" style="margin-bottom:6px">Sem resposta de disponibilidade: ${r.semResposta.map(esc).join(', ')}.</p>` : ''}
+      ${r.semResposta.length ? `<p class="muted" style="margin-bottom:6px">Sem resposta do formulário: ${r.semResposta.map(esc).join(', ')}.</p>` : ''}
       <div class="lst" style="margin:18px 0">${lin}</div>
       <button class="btn main" data-publicar="1" type="button">Publicar na escala principal</button>`;
   }
@@ -1359,8 +1280,6 @@ document.addEventListener('click', e => {
   if (art){ const [d, h] = art.dataset.arte.split('|'); abrirArte(todos.find(c => c.data === d && c.horario === (h || ''))); return; }
   const sbtn = t.closest('button[data-sub]'); if (sbtn){ subLider = sbtn.dataset.sub; renderLider(); return; }
   const vbtn = t.closest('button[data-vis]'); if (vbtn){ visDisp = vbtn.dataset.vis; renderLider(); return; }
-  if (t.closest('button[data-importar]')){ importaRespostas(); return; }
-  if (t.closest('button[data-planilha]')){ importaDaPlanilha(); return; }
   if (t.closest('button[data-limpar]')){ limpaDisp(); return; }
   if (t.closest('button[data-simular]')){ geraSimulacao(); return; }
   if (t.closest('button[data-publicar]')){ publicarSim(); return; }
@@ -1660,12 +1579,96 @@ $('#nvJpg').addEventListener('click', () => { if (nvAtual) salvaArquivo(nvAtual.
 $('#nvFechar').addEventListener('click', () => { try { dlgNv.close(); } catch(e){ dlgNv.removeAttribute('open'); } });
 dlgNv.addEventListener('click', e => { if (e.target === dlgNv) dlgNv.close(); });
 
+/* ---------- Formulário de indisponibilidades (aba Servir) ---------- */
+let svBase = [], svAssinatura = '';
+const SV_NOVO = '__novo__';
+const svMesAlvo = () => { const atual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`; return meses.find(k => k > atual) || ''; };
+const svUnicos = lista => { const m = new Map(); lista.filter(Boolean).forEach(n => { const k = nChave(n); if (k && !m.has(k)) m.set(k, String(n).trim()); }); return [...m.values()].sort((a, b) => a.localeCompare(b, 'pt-BR')); };
+const svNomes = () => svUnicos([...pessoasEquipe(), ...svBase.map(r => r.nome)]);
+const svEquipes = () => { const d = D.equipesDomingo || {}; return svUnicos([...(d.manha || []), ...(d.noite || []), ...Object.values(D.equipePessoas || {}), ...svBase.map(r => r.equipe)]); };
+function svOpcoes(sel, lista, incluir){
+  const antes = sel.value;
+  sel.innerHTML = '<option value="">Selecione…</option>' + lista.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('') + `<option value="${SV_NOVO}">+ ${incluir}</option>`;
+  sel.value = antes;
+}
+function svGrupos(mk){
+  const regular = c => /arena jovem|culto da familia|fe milagres/.test(nChave(c.culto));
+  const especiais = new Map(), semana = {2: new Set(), 6: new Set(), 0: new Set()};
+  todos.filter(c => c.mes === mk && !c.semEscala).forEach(c => {
+    const d = pd(c.data).getDay();
+    if (regular(c) && semana[d]) semana[d].add(c.data);
+    else (especiais.get(c.culto) || especiais.set(c.culto, new Set()).get(c.culto)).add(c.data);
+  });
+  return [...[...especiais].map(([nome, set]) => ({titulo: `Cultos especiais: ${nome}`, datas: [...set], dia: true})),
+    ...[[2, 'Terças'], [6, 'Sábados'], [0, 'Domingos']].map(([d, t]) => ({titulo: t, datas: [...semana[d]]}))].filter(g => g.datas.length);
+}
+function renderServir(){
+  const mk = svMesAlvo(), grupos = mk ? svGrupos(mk) : [];
+  svOpcoes($('#svNome'), svNomes(), 'Incluir nome');
+  svOpcoes($('#svEquipe'), svEquipes(), 'Incluir equipe');
+  $('#svTitulo').textContent = mk ? `indisponibilidades de ${MESES[Number(mk.slice(5)) - 1]}` : 'indisponibilidades';
+  $('#svEnviar').disabled = !sb || !grupos.length;
+  const assinatura = mk + JSON.stringify(grupos);
+  if (assinatura === svAssinatura) return;   // não desmarca o que a pessoa já escolheu
+  svAssinatura = assinatura;
+  const maiuscula = t => t.charAt(0).toUpperCase() + t.slice(1);
+  $('#svDatas').innerHTML = grupos.length ? '<p style="margin:18px 0 0">Marque os dias em que você <b>NÃO PODE</b> servir.</p>' + grupos.map(g =>
+    `<fieldset class="sv-grupo"><legend>${esc(g.titulo)}</legend>${g.datas.map(d => `<label class="sv-op"><input type="checkbox" name="svData" value="${d}"> ${d.slice(8)}/${d.slice(5, 7)}${g.dia ? ` (${maiuscula(DIAS[pd(d).getDay()])})` : ''}</label>`).join('')}</fieldset>`).join('')
+    : '<p class="muted" style="margin:14px 0">As datas do próximo mês ainda não foram publicadas.</p>';
+}
+const svAviso = t => { $('#svMsg').textContent = t; $('#svMsg').hidden = !t; };
+async function carregaServir(){
+  renderServir();
+  if (!sb){ svAviso('O envio ainda não está disponível.'); return; }
+  try { const r = await sb.rpc('lista_formulario'); if (!r.error){ svBase = r.data || []; renderServir(); } } catch(e){}
+}
+function svCampoNovo(sel, label, input){
+  const novo = sel.value === SV_NOVO; label.hidden = !novo; input.required = novo;
+}
+$('#svForm').addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'svNome'){
+    svCampoNovo(t, $('#svNomeNovoL'), $('#svNomeNovo'));
+    const k = nChave(t.value), cfg = Object.entries(D.equipePessoas || {}).find(([n]) => nChave(n) === k);
+    const eq = (svBase.find(r => nChave(r.nome) === k) || {}).equipe || (cfg && cfg[1]);
+    const igual = eq && svEquipes().find(x => nChave(x) === nChave(eq));
+    $('#svEquipe').value = igual || ''; svCampoNovo($('#svEquipe'), $('#svEquipeNovaL'), $('#svEquipeNova'));
+  }
+  if (t.id === 'svEquipe') svCampoNovo(t, $('#svEquipeNovaL'), $('#svEquipeNova'));
+  if (t.id === 'svTodas' && t.checked) document.querySelectorAll('input[name="svData"]').forEach(c => c.checked = false);
+  if (t.name === 'svData' && t.checked) $('#svTodas').checked = false;
+  svAviso('');
+});
+$('#svForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!sb) return;
+  const valor = (sel, input, lista) => {
+    const v = ($(sel).value === SV_NOVO ? $(input).value : $(sel).value).trim().replace(/\s+/g, ' ');
+    return lista.find(x => nChave(x) === nChave(v)) || v;   // evita repetir nome ou equipe com outra grafia
+  };
+  const nome = valor('#svNome', '#svNomeNovo', svNomes()), equipe = valor('#svEquipe', '#svEquipeNova', svEquipes());
+  if (nChave(nome).length < 2 || !nChave(equipe)){ svAviso('Preencha o nome e a equipe.'); return; }
+  const datas = [...document.querySelectorAll('input[name="svData"]:checked')].map(c => c.value);
+  if (!datas.length && !$('#svTodas').checked){ svAviso('Marque os dias em que não pode servir, ou marque "Posso servir em todas as datas".'); return; }
+  const mk = svMesAlvo(), btn = $('#svEnviar'); btn.disabled = true; svAviso('Enviando…');
+  try {
+    const r = await sb.rpc('enviar_indisponibilidade', {p_nome: nome, p_equipe: equipe, p_mes: mk, p_datas: datas});
+    if (r.error){ svAviso('Não foi possível enviar. Tente de novo ou avise a liderança.'); return; }
+    $('#svForm').reset(); svCampoNovo($('#svNome'), $('#svNomeNovoL'), $('#svNomeNovo')); svCampoNovo($('#svEquipe'), $('#svEquipeNovaL'), $('#svEquipeNova'));
+    svAviso(`Recebido, ${nome}! Se precisar mudar, envie de novo: vale a última resposta.`);
+    await carregaServir();
+    if (lider) await atualizaTudo();
+  } catch(err){ svAviso('Sem conexão. Tente de novo.'); }
+  finally { btn.disabled = !sb; }
+});
+
 const VIEWS = ['calendario','lista','minha','funcoes','avisos','oracao','aniversarios','servir','lider'];
 function rota(){
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'calendario';
   VIEWS.forEach(x => { $('#v-' + x).hidden = x !== v; });
   if (v === 'oracao') carregaPedidos();
   if (v === 'aniversarios') carregaNiver();
+  if (v === 'servir') carregaServir();
   document.querySelectorAll('.tabs a').forEach(a => {
     if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });

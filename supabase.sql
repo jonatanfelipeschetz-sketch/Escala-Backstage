@@ -162,3 +162,54 @@ create policy "niver: lider adiciona" on public.aniversariantes for insert to au
 create policy "niver: lider apaga"    on public.aniversariantes for delete to authenticated using (public.eh_lider());
 grant select on public.aniversariantes to anon, authenticated;
 grant insert, delete on public.aniversariantes to authenticated;
+
+-- 12) Formulário de indisponibilidades no próprio site (aba Servir)
+alter table public.disponibilidades add column if not exists meses text[] not null default '{}';
+
+-- O público não lê nem grava a tabela direto: só usa as duas funções abaixo.
+create or replace function public.lista_formulario()
+returns table (nome text, equipe text)
+language sql security definer set search_path = public stable as $$
+  select d.nome, d.equipe from public.disponibilidades d order by d.nome;
+$$;
+
+create or replace function public.enviar_indisponibilidade(p_nome text, p_equipe text, p_mes text, p_datas date[])
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_nome   text := btrim(regexp_replace(coalesce(p_nome, ''), '\s+', ' ', 'g'));
+  v_equipe text := btrim(coalesce(p_equipe, ''));
+  v_chave  text;
+  v_datas  date[] := coalesce(p_datas, '{}');
+begin
+  v_chave := btrim(regexp_replace(translate(lower(v_nome),
+    'áàâãäéèêëíìîïóòôõöúùûüçñÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ',
+    'aaaaaeeeeiiiiooooouuuucnaaaaaeeeeiiiiooooouuuucn'), '[^a-z0-9]+', ' ', 'g'));
+  if char_length(v_chave) < 2 or char_length(v_nome) > 60 or char_length(v_equipe) not between 1 and 40 then
+    raise exception 'nome ou equipe inválidos';
+  end if;
+  if coalesce(p_mes, '') !~ '^\d{4}-(0[1-9]|1[0-2])$'
+     or p_mes < to_char(now(), 'YYYY-MM') or p_mes > to_char(now() + interval '3 months', 'YYYY-MM') then
+    raise exception 'mês inválido';
+  end if;
+  if cardinality(v_datas) > 31 or exists (select 1 from unnest(v_datas) x where x is null or to_char(x, 'YYYY-MM') <> p_mes) then
+    raise exception 'datas inválidas';
+  end if;
+  -- limite contra envio em massa
+  if (select count(*) from public.disponibilidades) >= 500
+     and not exists (select 1 from public.disponibilidades where nome_chave = v_chave) then
+    raise exception 'limite de respostas atingido';
+  end if;
+  insert into public.disponibilidades as d (nome_chave, nome, equipe, respondido_em, datas, meses, atualizado_em)
+  values (v_chave, v_nome, v_equipe, now(), v_datas, array[p_mes], now())
+  on conflict (nome_chave) do update set
+    nome = excluded.nome, equipe = excluded.equipe, respondido_em = now(), atualizado_em = now(),
+    -- troca só as datas do mês respondido e mantém as dos outros meses
+    datas = array(select x from unnest(d.datas) x where to_char(x, 'YYYY-MM') <> p_mes
+                  union select y from unnest(excluded.datas) y order by 1),
+    meses = array(select distinct m from unnest(d.meses || excluded.meses) m order by 1);
+end $$;
+
+revoke all on function public.lista_formulario() from public;
+revoke all on function public.enviar_indisponibilidade(text, text, text, date[]) from public;
+grant execute on function public.lista_formulario() to anon, authenticated;
+grant execute on function public.enviar_indisponibilidade(text, text, text, date[]) to anon, authenticated;
