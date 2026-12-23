@@ -168,6 +168,8 @@ h3.sec{font-size:clamp(30px,4vw,40px);margin:8px 0 14px;text-transform:lowercase
   .item{padding:16px}.logo{height:30px}
 }
 .sv-grupo{border:1px solid rgba(139,99,240,.35);border-radius:16px;padding:14px 16px;margin:14px 0;min-width:0}
+fieldset.sv-grupo legend{float:left;width:100%;padding:0;margin-bottom:6px}
+fieldset.sv-grupo legend+*{clear:both}
 .sv-grupo legend{padding:0 6px;font-weight:700}
 .sv-op{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
 .sv-op input{width:22px;height:22px;accent-color:#8b63f0;flex:none}
@@ -312,11 +314,11 @@ h3.sec{font-size:clamp(30px,4vw,40px);margin:8px 0 14px;text-transform:lowercase
         <p style="font-weight:700;margin-bottom:20px">Servir é um privilégio. 💜</p>
         </aside>
       <form id="svForm" style="max-width:720px;margin-top:24px">
-        <h3 class="sec" id="svTitulo">indisponibilidades</h3>
-        <label class="fld">Nome completo *<select id="svNome" required></select></label>
-        <label class="fld" id="svNomeNovoL" hidden>Digite seu nome completo *<input id="svNomeNovo" type="text" maxlength="60" autocomplete="name"></label>
-        <label class="fld">Equipe *<select id="svEquipe" required></select></label>
-        <label class="fld" id="svEquipeNovaL" hidden>Nome da equipe *<input id="svEquipeNova" type="text" maxlength="40"></label>
+        <div class="sv-grupo"><label class="fld">Mês<select id="svMes"></select></label></div>
+        <div class="sv-grupo"><label class="fld">Nome completo *<select id="svNome" required></select></label>
+        <label class="fld" id="svNomeNovoL" hidden>Digite seu nome completo *<input id="svNomeNovo" type="text" maxlength="60" autocomplete="name"></label></div>
+        <div class="sv-grupo"><label class="fld">Nome da equipe *<select id="svEquipe" required></select></label>
+        <label class="fld" id="svEquipeNovaL" hidden>Digite o nome da equipe *<input id="svEquipeNova" type="text" maxlength="40"></label></div>
         <div id="svDatas"></div>
         <label class="sv-op" style="margin:8px 0 4px"><input type="checkbox" id="svTodas"> Posso servir em todas as datas</label>
         <button class="btn main" id="svEnviar" type="submit" style="margin-top:12px">Enviar respostas</button>
@@ -1602,7 +1604,11 @@ dlgNv.addEventListener('click', e => { if (e.target === dlgNv) dlgNv.close(); })
 /* ---------- Formulário de indisponibilidades (aba Servir) ---------- */
 let svBase = [], svAssinatura = '';
 const SV_NOVO = '__novo__';
-const svMesAlvo = () => { const atual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`; return meses.find(k => k > atual) || ''; };
+const svMeses = () => {
+  const chave = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const atual = chave(hoje), limite = chave(new Date(hoje.getFullYear(), hoje.getMonth() + 3, 1));
+  return meses.filter(k => k > atual && k <= limite && svGrupos(k).length);
+};
 const svUnicos = lista => { const m = new Map(); lista.filter(Boolean).forEach(n => { const k = nChave(n); if (k && !m.has(k)) m.set(k, String(n).trim()); }); return [...m.values()].sort((a, b) => a.localeCompare(b, 'pt-BR')); };
 const svNomes = () => svUnicos([...pessoasEquipe(), ...svBase.map(r => r.nome)]);
 const svEquipes = () => { const d = D.equipesDomingo || {}; return svUnicos([...(d.manha || []), ...(d.noite || []), ...Object.values(D.equipePessoas || {}), ...svBase.map(r => r.equipe)]); };
@@ -1619,22 +1625,24 @@ function svGrupos(mk){
     if (regular(c) && semana[d]) semana[d].add(c.data);
     else (especiais.get(c.culto) || especiais.set(c.culto, new Set()).get(c.culto)).add(c.data);
   });
-  return [...[...especiais].map(([nome, set]) => ({titulo: `Cultos especiais: ${nome}`, datas: [...set], dia: true})),
-    ...[[2, 'Terças'], [6, 'Sábados'], [0, 'Domingos']].map(([d, t]) => ({titulo: t, datas: [...semana[d]]}))].filter(g => g.datas.length);
+  return [...[...especiais].map(([nome, set]) => ({titulo: nome, datas: [...set], dia: true})),
+    ...[[2, 'TERÇAS'], [6, 'SÁBADOS'], [0, 'DOMINGOS']].map(([d, t]) => ({titulo: t, datas: [...semana[d]]}))].filter(g => g.datas.length);
 }
 function renderServir(){
-  const mk = svMesAlvo(), grupos = mk ? svGrupos(mk) : [];
+  const lista = svMeses(), selMes = $('#svMes'), escolhido = selMes.value;
+  selMes.innerHTML = lista.map(k => `<option value="${k}">${MESES[Number(k.slice(5)) - 1]} de ${k.slice(0, 4)}</option>`).join('') || '<option value="">Sem datas publicadas</option>';
+  if (lista.includes(escolhido)) selMes.value = escolhido;
+  const mk = selMes.value, grupos = mk ? svGrupos(mk) : [];
   svOpcoes($('#svNome'), svNomes(), 'Incluir nome');
   svOpcoes($('#svEquipe'), svEquipes(), 'Incluir equipe');
-  $('#svTitulo').textContent = mk ? `indisponibilidades de ${MESES[Number(mk.slice(5)) - 1]}` : 'indisponibilidades';
   $('#svEnviar').disabled = !sb || !grupos.length;
   const assinatura = mk + JSON.stringify(grupos);
   if (assinatura === svAssinatura) return;   // não desmarca o que a pessoa já escolheu
   svAssinatura = assinatura;
   const maiuscula = t => t.charAt(0).toUpperCase() + t.slice(1);
-  $('#svDatas').innerHTML = grupos.length ? '<p style="margin:18px 0 0">Marque os dias em que você <b>NÃO PODE</b> servir.</p>' + grupos.map(g =>
-    `<fieldset class="sv-grupo"><legend>${esc(g.titulo)}</legend>${g.datas.map(d => `<label class="sv-op"><input type="checkbox" name="svData" value="${d}"> ${d.slice(8)}/${d.slice(5, 7)}${g.dia ? ` (${maiuscula(DIAS[pd(d).getDay()])})` : ''}</label>`).join('')}</fieldset>`).join('')
-    : '<p class="muted" style="margin:14px 0">As datas do próximo mês ainda não foram publicadas.</p>';
+  $('#svDatas').innerHTML = grupos.length ? grupos.map(g =>
+    `<fieldset class="sv-grupo"><legend>Quais dias você NÃO PODE servir? (${esc(g.titulo)})</legend>${g.datas.map(d => `<label class="sv-op"><input type="checkbox" name="svData" value="${d}"> ${d.slice(8)}/${d.slice(5, 7)}${g.dia ? ` (${maiuscula(DIAS[pd(d).getDay()])})` : ''}</label>`).join('')}</fieldset>`).join('')
+    : '<p class="muted" style="margin:14px 0">As datas dos próximos meses ainda não foram publicadas.</p>';
 }
 const svAviso = t => { $('#svMsg').textContent = t; $('#svMsg').hidden = !t; };
 async function carregaServir(){
@@ -1654,6 +1662,7 @@ $('#svForm').addEventListener('change', e => {
     const igual = eq && svEquipes().find(x => nChave(x) === nChave(eq));
     $('#svEquipe').value = igual || ''; svCampoNovo($('#svEquipe'), $('#svEquipeNovaL'), $('#svEquipeNova'));
   }
+  if (t.id === 'svMes'){ $('#svTodas').checked = false; renderServir(); }
   if (t.id === 'svEquipe') svCampoNovo(t, $('#svEquipeNovaL'), $('#svEquipeNova'));
   if (t.id === 'svTodas' && t.checked) document.querySelectorAll('input[name="svData"]').forEach(c => c.checked = false);
   if (t.name === 'svData' && t.checked) $('#svTodas').checked = false;
@@ -1670,12 +1679,12 @@ $('#svForm').addEventListener('submit', async e => {
   if (nChave(nome).length < 2 || !nChave(equipe)){ svAviso('Preencha o nome e a equipe.'); return; }
   const datas = [...document.querySelectorAll('input[name="svData"]:checked')].map(c => c.value);
   if (!datas.length && !$('#svTodas').checked){ svAviso('Marque os dias em que não pode servir, ou marque "Posso servir em todas as datas".'); return; }
-  const mk = svMesAlvo(), btn = $('#svEnviar'); btn.disabled = true; svAviso('Enviando…');
+  const mk = $('#svMes').value, btn = $('#svEnviar'); btn.disabled = true; svAviso('Enviando…');
   try {
     const r = await sb.rpc('enviar_indisponibilidade', {p_nome: nome, p_equipe: equipe, p_mes: mk, p_datas: datas});
     if (r.error){ svAviso('Não foi possível enviar. Tente de novo ou avise a liderança.'); return; }
-    $('#svForm').reset(); svCampoNovo($('#svNome'), $('#svNomeNovoL'), $('#svNomeNovo')); svCampoNovo($('#svEquipe'), $('#svEquipeNovaL'), $('#svEquipeNova'));
-    svAviso(`Recebido, ${nome}! Se precisar mudar, envie de novo: vale a última resposta.`);
+    $('#svForm').reset(); $('#svMes').value = mk; svAssinatura = ''; renderServir(); svCampoNovo($('#svNome'), $('#svNomeNovoL'), $('#svNomeNovo')); svCampoNovo($('#svEquipe'), $('#svEquipeNovaL'), $('#svEquipeNova'));
+    svAviso(`Recebido, ${nome}! Respostas de ${MESES[Number(mk.slice(5)) - 1]} salvas. Se precisar mudar, envie de novo: vale a última resposta.`);
     await carregaServir();
     if (lider) await atualizaTudo();
   } catch(err){ svAviso('Sem conexão. Tente de novo.'); }
