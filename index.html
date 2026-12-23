@@ -1090,6 +1090,25 @@ function renderLider(){
 
 /* ---------- Indisponibilidades (respostas do formulário da aba Servir) ---------- */
 const respondeuMes = (r, m) => (r.meses || []).includes(m) || (r.datas || []).some(d => String(d).startsWith(m));
+async function apagaDispPessoa(chave){
+  const atual = dispRows.find(r => r.nome_chave === chave), alvo = mes;
+  if (!sb || !atual) return;
+  const nomeMes = `${MESES[Number(alvo.slice(5, 7)) - 1]} ${alvo.slice(0, 4)}`;
+  if (!confirm(`Apagar as indisponibilidades de ${atual.nome} em ${nomeMes}?`)) return;
+  // relê a linha para não desfazer uma resposta enviada depois que a tela abriu
+  const lido = await sb.from('disponibilidades').select('*').eq('nome_chave', chave);
+  const r0 = !lido.error && (lido.data || [])[0];
+  let r = lido;
+  if (r0){
+    const datas = (r0.datas || []).filter(d => !String(d).startsWith(alvo)), outros = (r0.meses || []).filter(m => m !== alvo);
+    r = datas.length || outros.length
+      ? await sb.from('disponibilidades').update({datas, meses: outros, atualizado_em: new Date().toISOString()}).eq('nome_chave', chave)
+      : await sb.from('disponibilidades').delete().eq('nome_chave', chave);
+  }
+  importMsg = r.error ? 'Não foi possível apagar agora.' : `Indisponibilidades de ${atual.nome} em ${nomeMes} apagadas.`;
+  simRes = null;
+  await atualizaTudo();
+}
 async function limpaDisp(){
   if (!sb || !confirm('Apagar todas as respostas do formulário? Não dá para desfazer.')) return;
   const r = await sb.from('disponibilidades').delete().neq('nome_chave', '__nenhum__');
@@ -1116,7 +1135,7 @@ function dispHtml(){
     corpo = `<div class="lst">${doFiltro.length ? doFiltro.map(r => { const ds = indisp(r);
       const conf = todos.filter(c => ds.includes(c.data) && Object.values(c.equipe).some(p => nChave(p) === nChave(r.nome))).map(c => c.data);
       return `<div class="row" style="align-items:flex-start"><span><b>${esc(r.nome)}</b>${r.equipe ? ` <span class="muted">${esc(r.equipe)}</span>` : ''}${roster.some(n => nChave(n) === nChave(r.nome)) ? '' : ' <span class="tag nao">nome fora da lista</span>'}</span>
-        <span style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">${ds.length ? ds.map(d => `<span class="tag ${conf.includes(d) ? 'nao' : ''}" title="${conf.includes(d) ? 'Escalado nesta data' : ''}">${dm2(d)}${conf.includes(d) ? ' ⚠' : ''}</span>`).join('') : '<span class="muted">Disponível o mês todo</span>'}</span></div>`; }).join('') : '<p class="muted">Ainda não há respostas para este mês.</p>'}</div>
+        <span style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">${ds.length ? ds.map(d => `<span class="tag ${conf.includes(d) ? 'nao' : ''}" title="${conf.includes(d) ? 'Escalado nesta data' : ''}">${dm2(d)}${conf.includes(d) ? ' ⚠' : ''}</span>`).join('') : '<span class="muted">Disponível o mês todo</span>'}<button class="btn" type="button" data-apagar-disp="${esc(r.nome_chave)}" aria-label="Apagar indisponibilidades de ${esc(r.nome)}" style="min-height:36px;padding:0 14px;margin-left:6px">Apagar</button></span></div>`; }).join('') : '<p class="muted">Ainda não há respostas para este mês.</p>'}</div>
       ${naoResp.length ? `<h3 class="sec">ainda não responderam</h3><p class="muted">${naoResp.map(esc).join(', ')}</p>` : ''}
       <p class="muted" style="margin-top:16px;font-size:14px">⚠ marca uma data em que a pessoa está indisponível mas já está escalada.</p>`;
   } else {
@@ -1280,6 +1299,7 @@ document.addEventListener('click', e => {
   if (art){ const [d, h] = art.dataset.arte.split('|'); abrirArte(todos.find(c => c.data === d && c.horario === (h || ''))); return; }
   const sbtn = t.closest('button[data-sub]'); if (sbtn){ subLider = sbtn.dataset.sub; renderLider(); return; }
   const vbtn = t.closest('button[data-vis]'); if (vbtn){ visDisp = vbtn.dataset.vis; renderLider(); return; }
+  const apd = t.closest('button[data-apagar-disp]'); if (apd){ apagaDispPessoa(apd.dataset.apagarDisp); return; }
   if (t.closest('button[data-limpar]')){ limpaDisp(); return; }
   if (t.closest('button[data-simular]')){ geraSimulacao(); return; }
   if (t.closest('button[data-publicar]')){ publicarSim(); return; }
