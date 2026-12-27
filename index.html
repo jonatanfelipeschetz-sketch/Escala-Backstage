@@ -441,7 +441,7 @@ const pd = s => { const [y,m,d] = String(s).split('-').map(Number); return new D
 const toMin = h => { const [a,b] = String(h).split(':').map(Number); return a*60 + (b || 0); };
 const fmtH = m => { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0'); };
 const hLabel = h => { if (!h) return 'horário a definir'; const [a,b] = String(h).split(':'); return Number(a) + 'h' + (b && b !== '00' ? b : ''); };
-const quando = c => c.horario ? `chegada às ${hLabel(c.horario)}` : 'horário a definir';
+const quando = c => c.semCulto ? 'sem escala' : c.horario ? `chegada às ${hLabel(c.horario)}` : 'horário a definir';
 const fnome = f => (F[f] && F[f].nome) || f;
 const FK = Object.keys(F);
 const est = f => 's' + ((F[f] && F[f].cor) || ((Math.max(FK.indexOf(f), 0) % 3) + 1));
@@ -471,7 +471,7 @@ try { if (SBC.url && SBC.anonKey && window.supabase) sb = window.supabase.create
 let sessao = null, lider = null, trocasLider = [], liderErro = '', ultimaAprovada = null;
 let simCfg = {max: 6}, simRes = null, simMsg = '';
 let subLider = 'trocas', visDisp = 'pessoa', dispRows = [], dispErro = '', importMsg = '';
-let aprovadas = [], publicada = [];     // trocas aprovadas (mudam a escala)
+let aprovadas = [], publicada = [], manual = [];     // trocas aprovadas (mudam a escala)
 const kSlot = (d, h, f) => `${d}|${h || ''}|${f}`;
 
 /* ---------- Escala (com trocas aprovadas aplicadas) ---------- */
@@ -486,11 +486,16 @@ function monta(){
     const rs = pub.get(c.data + '|' + c.horario);
     if (rs && rs.length){ c.equipe = {}; rs.slice().sort((a, b) => FK.indexOf(a.funcao) - FK.indexOf(b.funcao)).forEach(r => { c.equipe[r.funcao] = r.pessoa; }); }
   });
+  // ajuste feito pelo líder num culto específico (equipe vazia = aguardando escala)
+  manual.forEach(m => {
+    const c = todos.find(x => x.data === m.culto_data && x.horario === (m.culto_horario || ''));
+    if (c && !c.semEscala){ c.equipe = {...(m.equipe || {})}; c.manual = m.atualizado_em; }
+  });
   aprovadas.forEach(t => {
     const c = todos.find(x => x.data === t.culto_data && x.horario === (t.culto_horario || ''));
-    if (c && t.substituto && norm(c.equipe[t.funcao]) === norm(t.pessoa)){ c.orig[t.funcao] = c.equipe[t.funcao]; c.equipe[t.funcao] = t.substituto; }
+    if (c && !(c.manual && new Date(t.resolvido_em) <= new Date(c.manual)) && t.substituto && norm(c.equipe[t.funcao]) === norm(t.pessoa)){ c.orig[t.funcao] = c.equipe[t.funcao]; c.equipe[t.funcao] = t.substituto; }
   });
-  proximo = todos.find(c => pd(c.data) >= hoje) || null;
+  proximo = todos.find(c => !c.semCulto && pd(c.data) >= hoje) || null;
 }
 monta();
 let mes = proximo ? proximo.mes : meses[meses.length - 1] || '';
@@ -603,7 +608,7 @@ function renderCal(){
       ${c.obs ? `<p class="obs muted">${esc(c.obs)}</p>` : ''}
       <button class="btn" data-arte="${esc(c.data)}|${esc(c.horario)}" type="button" style="margin-top:14px">Gerar arte do dia</button>
       ${Object.entries(c.orig).map(([f, p]) => `<p class="obs muted">${esc(c.equipe[f])} cobre ${esc(p)} como ${esc(fnome(f))}.</p>`).join('')}
-    </div><div><div class="crew">${pilha(c)}</div></div>`).join('')
+    </div><div><div class="crew">${pilha(c)}</div>${botaoLimpa(c)}</div>`).join('')
     : '<p class="muted">Nenhum culto neste mês.</p>';
 }
 
@@ -620,7 +625,7 @@ function renderLista(){
       <div class="dd"><span class="n">${d.getDate()}</span><span class="w">${CURTO[d.getDay()]}</span></div>
       <div><header><h3>${esc(c.culto)}</h3><span class="muted">${esc(quando(c))}${past ? ', já aconteceu' : nx ? ', é o próximo' : ''}</span></header>
       ${c.obs ? `<p class="obs muted">${esc(c.obs)}</p>` : ''}
-      <div class="crew">${Object.entries(c.equipe).map(([f, p]) => `<span class="pill ${est(f)}" style="${q && !norm(p).includes(q) ? 'opacity:.35' : ''}">${esc(p)}<small>${esc(fnome(f))}</small></span>`).join('')}</div></div>
+      <div class="crew">${Object.entries(c.equipe).map(([f, p]) => `<span class="pill ${est(f)}" style="${q && !norm(p).includes(q) ? 'opacity:.35' : ''}">${esc(p)}<small>${esc(fnome(f))}</small></span>`).join('')}</div>${botaoLimpa(c)}</div>
     </article>`;
   }).join('');
 }
@@ -1022,6 +1027,51 @@ $('#trSug').addEventListener('change', atualizaLinksTroca);
 $('#trFechar').addEventListener('click', () => { try { dlgT.close(); } catch(e){ dlgT.removeAttribute('open'); } });
 dlgT.addEventListener('click', e => { if (e.target === dlgT) dlgT.close(); });
 
+/* ---------- Apagar a equipe de um culto (só líderes) ---------- */
+function botaoLimpa(c){
+  if (!lider || c.semEscala || pd(c.data) < hoje || !Object.keys(c.equipe).length) return '';
+  return `<button class="btn" type="button" data-limpa-culto="${esc(c.data)}|${esc(c.horario)}" style="margin-top:12px;min-height:40px;padding:0 14px">Apagar equipe deste culto</button>`;
+}
+async function gravaAjuste(data, horario, equipe, anterior){
+  return sb.from('escala_ajustes').upsert({culto_data: data, culto_horario: horario, equipe, anterior, atualizado_em: new Date().toISOString()}, {onConflict: 'culto_data,culto_horario'});
+}
+document.addEventListener('click', async e => {
+  const apagar = e.target.closest('[data-limpa-culto]'), salvar = e.target.closest('[data-vaga-salvar]'), desfazer = e.target.closest('[data-vaga-desfazer]');
+  const b = apagar || salvar || desfazer;
+  if (!b || !sb || !lider) return;
+  const [data, horario] = (b.dataset.limpaCulto ?? b.dataset.vagaSalvar ?? b.dataset.vagaDesfazer).split('|');
+  const c = acha(data, horario); if (!c) return;
+  const m = manual.find(x => x.culto_data === data && (x.culto_horario || '') === horario);
+  let equipe = {}, anterior = c.equipe;
+  if (apagar){
+    if (!confirm(`Apagar a equipe de ${dataLonga(c)}, ${c.culto}?\n${Object.values(c.equipe).join(', ')}`)) return;
+  } else {
+    anterior = (m && m.anterior) || {};
+    if (desfazer) equipe = anterior;
+    else {
+      b.closest('[data-vaga]').querySelectorAll('select').forEach(sel => { if (sel.value) equipe[sel.dataset.funcao] = sel.value; });
+      if (!Object.keys(equipe).length){ alert('Escolha pelo menos uma pessoa.'); return; }
+    }
+  }
+  b.disabled = true;
+  const r = await gravaAjuste(data, horario, equipe, anterior);
+  if (r.error){ b.disabled = false; alert('Não foi possível salvar. Confira se o bloco 13 do supabase.sql foi executado.'); return; }
+  await atualizaTudo();
+});
+const cultosVagos = () => todos.filter(c => c.manual && !c.semEscala && !Object.keys(c.equipe).length && pd(c.data) >= hoje);
+function vagasHtml(){
+  const som = D.somPermitidos || (D.config || {}).somPermitidos;
+  const lista = cultosVagos().map(c => {
+    const m = manual.find(x => x.culto_data === c.data && (x.culto_horario || '') === c.horario) || {};
+    const chave = `${esc(c.data)}|${esc(c.horario)}`;
+    const campos = FK.map(f => `<select data-funcao="${esc(f)}" aria-label="${esc(fnome(f))}"><option value="">${esc(fnome(f))}: escolher…</option>${pessoasEquipe().filter(n => f !== 'som' || !som || som.some(x => norm(x) === norm(n))).map(n => `<option>${esc(n)}</option>`).join('')}</select>`).join('');
+    return `<div class="row" data-vaga style="align-items:flex-start"><div><span class="tag nao">pendente</span> <b>${esc(dataLonga(c))}</b><br><span>${esc(c.culto)}</span><br>
+      <span class="muted">Estavam: ${esc(Object.values(m.anterior || {}).join(', ') || 'ninguém')}</span></div>
+      <div style="display:grid;gap:8px;min-width:220px">${campos}<button class="btn main" type="button" data-vaga-salvar="${chave}">Salvar escala</button><button class="btn" type="button" data-vaga-desfazer="${chave}">Desfazer</button></div></div>`;
+  }).join('');
+  return lista ? `<h3 class="sec">cultos aguardando escala</h3><div class="lst" style="margin-bottom:28px">${lista}</div>` : '';
+}
+
 /* ---------- Área do líder ---------- */
 async function carregaBanco(){
   if (!sb) return;
@@ -1029,6 +1079,8 @@ async function carregaBanco(){
   const tr = await sb.from('trocas').select('*').eq('status', 'aprovada').gte('culto_data', ini);
   const pb = await sb.from('escala_publicada').select('*').gte('culto_data', ini);
   publicada = pb.error ? [] : (pb.data || []);
+  const mn = await sb.from('escala_ajustes').select('*').gte('culto_data', ini);
+  manual = mn.error ? [] : (mn.data || []);
   if (!tr.error){ aprovadas = (tr.data || []).sort((a, b) => String(a.resolvido_em).localeCompare(String(b.resolvido_em))); }
   monta();
 }
@@ -1080,7 +1132,7 @@ function renderLider(){
         <p class="msg" style="margin:0"></p>
       </div></div>`;
   };
-  const trocasHtml = `${flash ? `<aside class="contato" style="margin-bottom:28px"><h3 style="font-size:20px;margin-bottom:8px">Troca aprovada e já aplicada na escala</h3>
+  const trocasHtml = `${vagasHtml()}${flash ? `<aside class="contato" style="margin-bottom:28px"><h3 style="font-size:20px;margin-bottom:8px">Troca aprovada e já aplicada na escala</h3>
       <p class="muted" style="margin-bottom:14px">${esc(flash.pessoa)} → ${esc(flash.substituto)} (${esc(fnome(flash.funcao))}, ${esc(dataTr(flash))}). Avise as duas pessoas pelo WhatsApp:</p>
       <div style="display:flex;flex-wrap:wrap;gap:10px">${botoesAviso(flash, 'main')}</div></aside>` : ''}
     <h3 class="sec">pedidos de troca</h3>
@@ -1091,7 +1143,7 @@ function renderLider(){
       <button class="btn" id="atualizar" style="min-height:36px;padding:0 14px;margin-left:8px">Atualizar</button>
       <button class="btn" id="sair" style="min-height:36px;padding:0 14px">Sair</button></p>
     <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
-      <button class="btn ${subLider === 'trocas' ? 'main' : ''}" data-sub="trocas">Trocas${pend.length ? ' (' + pend.length + ')' : ''}</button>
+      <button class="btn ${subLider === 'trocas' ? 'main' : ''}" data-sub="trocas">Trocas${pend.length + cultosVagos().length ? ' (' + (pend.length + cultosVagos().length) + ')' : ''}</button>
       <button class="btn ${subLider === 'disp' ? 'main' : ''}" data-sub="disp">Indisponibilidades</button>
       <button class="btn ${subLider === 'sim' ? 'main' : ''}" data-sub="sim">Simulação de escala</button>
     </div>
@@ -1263,6 +1315,7 @@ async function publicarSim(){
   const del = await sb.from('escala_publicada').delete().gte('culto_data', `${mes}-01`).lte('culto_data', `${mes}-${ult}`);
   const ins = del.error ? del : await sb.from('escala_publicada').insert(linhas);
   if (ins.error){ simMsg = 'Não foi possível publicar. Confira se o supabase.sql atualizado foi executado.'; renderLider(); return; }
+  await sb.from('escala_ajustes').delete().gte('culto_data', `${mes}-01`).lte('culto_data', `${mes}-${ult}`);
   simMsg = 'Escala publicada! Já aparece no site para todos.';
   await atualizaTudo();
 }
@@ -1272,6 +1325,7 @@ async function despublicarSim(){
   if (!confirm(`Remover a escala publicada de ${nomeMes}? O site volta a mostrar a escala do arquivo escala.js.`)) return;
   const [y, m] = mes.split('-').map(Number), ult = String(new Date(y, m, 0).getDate()).padStart(2, '0');
   const del = await sb.from('escala_publicada').delete().gte('culto_data', `${mes}-01`).lte('culto_data', `${mes}-${ult}`);
+  if (!del.error) await sb.from('escala_ajustes').delete().gte('culto_data', `${mes}-01`).lte('culto_data', `${mes}-${ult}`);
   simMsg = del.error ? 'Não foi possível remover agora.' : 'Escala publicada removida.';
   await atualizaTudo();
 }
@@ -1730,7 +1784,7 @@ tudo(); renderFuncoes(); renderAvisos(); rota();
 if (sb){
   sb.auth.onAuthStateChange((_ev, ses) => {
     sessao = ses;
-    setTimeout(async () => { await carregaLider(); renderLider(); renderPedidos(); renderNiver(); }, 0);
+    setTimeout(async () => { await carregaLider(); renderCal(); renderLista(); renderLider(); renderPedidos(); renderNiver(); }, 0);
   });
   atualizaTudo();
 }

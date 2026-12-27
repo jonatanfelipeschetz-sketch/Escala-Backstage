@@ -138,7 +138,7 @@ window.ESCALA = {
       { data:"2026-12-22", horario:"18:30", culto:"Culto de Fé & Milagres", equipe:{ som:"Jonatan", projecao:"Rick" } },
       { data:"2026-12-26", horario:"18:00", culto:"Arena Jovem", equipe:{ som:"Gustavo", projecao:"Marcos" } },
       { data:"2026-12-27", horario:"18:00", culto:"Culto da Família", equipe:{ som:"Carlos", projecao:"Daniel" } },
-      { data:"2026-12-29", horario:"18:30", culto:"Culto de Fé & Milagres", equipe:{ som:"Gustavo", projecao:"Carol" } },
+      { data:"2026-12-29", horario:"", culto:"Não haverá culto", equipe:{}, semEscala:true, semCulto:true },
       { data:"2026-12-31", horario:"09:00", culto:"Culto de Ano Novo", equipe:{ som:"Jonatan", projecao:"Marcos" }, obs:"O culto começa às 10h." }
     ],
     "2027-01": [

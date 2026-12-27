@@ -213,3 +213,20 @@ revoke all on function public.lista_formulario() from public;
 revoke all on function public.enviar_indisponibilidade(text, text, text, date[]) from public;
 grant execute on function public.lista_formulario() to anon, authenticated;
 grant execute on function public.enviar_indisponibilidade(text, text, text, date[]) to anon, authenticated;
+
+-- 13) Ajustes de um culto específico pelo líder (equipe vazia = aguardando escala)
+create table if not exists public.escala_ajustes (
+  culto_data    date  not null,
+  culto_horario text  not null default '',
+  equipe        jsonb not null default '{}',
+  anterior      jsonb not null default '{}',
+  atualizado_em timestamptz not null default now(),
+  primary key (culto_data, culto_horario)
+);
+alter table public.escala_ajustes enable row level security;
+drop policy if exists "ajuste: todos veem"   on public.escala_ajustes;
+drop policy if exists "ajuste: lider grava"  on public.escala_ajustes;
+create policy "ajuste: todos veem"  on public.escala_ajustes for select to anon, authenticated using (true);
+create policy "ajuste: lider grava" on public.escala_ajustes for all to authenticated using (public.eh_lider()) with check (public.eh_lider());
+grant select on public.escala_ajustes to anon, authenticated;
+grant insert, update, delete on public.escala_ajustes to authenticated;
