@@ -422,7 +422,10 @@ fieldset.sv-grupo legend+*{clear:both}
   <div class="df"><span></span><button type="button" class="btn" id="trFechar">Fechar</button></div>
 </dialog>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore-compat.js"></script>
+<script src="banco.js"></script>
 <script>
 {
 const D = window.ESCALA || {config:{}, funcoes:{}, equipe:[], avisos:[], meses:{}};
@@ -464,10 +467,10 @@ const nChave = n => norm(n).replace(/[^a-z0-9]+/g, ' ').trim();
 const CTT = {}; Object.entries(D.contatos || {}).forEach(([n, t]) => { CTT[nChave(n)] = String(t).replace(/\D/g, ''); });
 const numPessoa = nome => (nome && CTT[nChave(nome)]) || '';
 
-/* ---------- Supabase (opcional) ---------- */
-const SBC = C.supabase || {};
-let sb = null;
-try { if (SBC.url && SBC.anonKey && window.supabase) sb = window.supabase.createClient(SBC.url, SBC.anonKey); } catch(e){ sb = null; }
+/* ---------- Firebase (opcional) ---------- */
+const FB = C.firebase || {};
+let sb = null;   // ligação com o banco (ver banco.js)
+try { if (FB.apiKey && FB.projectId && window.firebase) sb = window.bancoFirebase(FB); } catch(e){ sb = null; }
 let sessao = null, lider = null, trocasLider = [], liderErro = '', ultimaAprovada = null;
 let simCfg = {max: 6}, simRes = null, simMsg = '';
 let subLider = 'trocas', visDisp = 'pessoa', dispRows = [], dispErro = '', importMsg = '';
@@ -1055,7 +1058,7 @@ document.addEventListener('click', async e => {
   }
   b.disabled = true;
   const r = await gravaAjuste(data, horario, equipe, anterior);
-  if (r.error){ b.disabled = false; alert('Não foi possível salvar. Confira se o bloco 13 do supabase.sql foi executado.'); return; }
+  if (r.error){ b.disabled = false; alert('Não foi possível salvar. Confira as regras do Firestore.'); return; }
   await atualizaTudo();
 });
 const cultosVagos = () => todos.filter(c => c.manual && !c.semEscala && !Object.keys(c.equipe).length && pd(c.data) >= hoje);
@@ -1094,14 +1097,14 @@ async function carregaLider(){
   const t = await sb.from('trocas').select('*').order('criado_em', {ascending: false}).limit(100);
   if (!t.error) trocasLider = t.data || [];
   const dd = await sb.from('disponibilidades').select('*').order('nome', {ascending: true});
-  dispErro = dd.error ? 'A tabela de indisponibilidades ainda não existe no Supabase. Rode o supabase.sql atualizado (veja o README).' : '';
+  dispErro = dd.error ? 'Não foi possível ler as indisponibilidades. Confira as regras do Firestore.' : '';
   dispRows = dd.error ? [] : (dd.data || []);
 }
 const dataTr = t => { const d = pd(t.culto_data); return `${CURTO[d.getDay()]} ${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}`; };
 function renderLider(){
   const el = $('#lider'); if (!el) return;
   const cab = '<div class="head"><h2>área do líder</h2></div>';
-  if (!sb){ el.innerHTML = cab + '<p class="muted">A área do líder ainda não está ativa. Falta ligar o Supabase (veja o README).</p>'; return; }
+  if (!sb){ el.innerHTML = cab + '<p class="muted">A área do líder ainda não está ativa. Falta ligar o Firebase (veja o guia de migração).</p>'; return; }
   if (!sessao){
     if (el.querySelector('#formLogin')) { const m = el.querySelector('#lgMsg'); if (m) m.textContent = liderErro; return; }
     el.innerHTML = cab + `<form id="formLogin" class="login">
@@ -1314,7 +1317,7 @@ async function publicarSim(){
   const [y, m] = mes.split('-').map(Number), ult = String(new Date(y, m, 0).getDate()).padStart(2, '0');
   const del = await sb.from('escala_publicada').delete().gte('culto_data', `${mes}-01`).lte('culto_data', `${mes}-${ult}`);
   const ins = del.error ? del : await sb.from('escala_publicada').insert(linhas);
-  if (ins.error){ simMsg = 'Não foi possível publicar. Confira se o supabase.sql atualizado foi executado.'; renderLider(); return; }
+  if (ins.error){ simMsg = 'Não foi possível publicar. Confira as regras do Firestore.'; renderLider(); return; }
   await sb.from('escala_ajustes').delete().gte('culto_data', `${mes}-01`).lte('culto_data', `${mes}-${ult}`);
   simMsg = 'Escala publicada! Já aparece no site para todos.';
   await atualizaTudo();
@@ -1477,7 +1480,7 @@ $('#oraTxt').addEventListener('click', async () => {
 $('#oraFechar').addEventListener('click', () => { try { dlgOra.close(); } catch(e){ dlgOra.removeAttribute('open'); } });
 dlgOra.addEventListener('click', e => { if (e.target === dlgOra) dlgOra.close(); });
 
-/* pedidos de oração: no Supabase (todos veem) ou, sem banco, só neste aparelho */
+/* pedidos de oração: no Firebase (todos veem) ou, sem banco, só neste aparelho */
 let pedidos = [], pedidosCarregou = false;
 const LS_PEDIDOS = 'backstage:pedidos';
 const lePedidosLocal = () => { try { return JSON.parse(localStorage.getItem(LS_PEDIDOS) || '[]'); } catch(e){ return []; } };
@@ -1507,7 +1510,7 @@ async function enviaPedido(){
       const r = await sb.from('pedidos_oracao').insert({nome: nome || null, pedido: texto});
       if (r.error){
         const semTabela = r.error.code === 'PGRST205' || r.error.code === '42P01';
-        aviso(semTabela ? 'Falta criar a tabela de pedidos no Supabase (rode o SQL de oração). Avise a liderança.' : 'Não foi possível publicar agora. Tente de novo.');
+        aviso(semTabela ? 'Confira as regras do Firestore.' : 'Não foi possível publicar agora. Tente de novo.');
         return;
       }
     } else {
@@ -1560,7 +1563,7 @@ function renderNiver(){
 async function carregaNiver(){
   if (sb){
     const r = await sb.from('aniversariantes').select('id,nome,dia,mes');
-    if (r.error) nvErro = nvSemTabela(r.error) ? 'Falta criar a tabela de aniversariantes no Supabase (bloco 11 do supabase.sql).' : 'Não foi possível carregar os aniversariantes agora.';
+    if (r.error) nvErro = nvSemTabela(r.error) ? 'Confira as regras do Firestore.' : 'Não foi possível carregar os aniversariantes agora.';
     else { nvBanco = r.data || []; nvErro = ''; }
   }
   renderNiver();
@@ -1581,7 +1584,7 @@ $('#nvForm').addEventListener('submit', async e => {
   const btn = $('#nvSalvar'); btn.disabled = true;
   try {
     const r = await sb.from('aniversariantes').insert({nome, dia, mes: m});
-    if (r.error){ nvAviso(r.error.code === '23505' ? 'Esse aniversário já está cadastrado.' : nvSemTabela(r.error) ? 'Falta criar a tabela no Supabase (bloco 11 do supabase.sql).' : 'Não foi possível salvar agora. Confira se você ainda está logado.'); return; }
+    if (r.error){ nvAviso(r.error.code === '23505' ? 'Esse aniversário já está cadastrado.' : nvSemTabela(r.error) ? 'Confira as regras do Firestore.' : 'Não foi possível salvar agora. Confira se você ainda está logado.'); return; }
     $('#nvNome').value = ''; $('#nvDia').value = ''; nvMes = m;
     nvAviso(`Aniversário de ${nome} adicionado em ${dd2(dia)}/${dd2(m)}.`);
     await carregaNiver();

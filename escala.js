@@ -27,7 +27,7 @@ window.ESCALA = {
 
     // Supabase: use um projeto NOVO só do Backstage (não o do VIP) e cole aqui a Project URL e a chave anon/publishable.
     // Enquanto estiver vazio, o site funciona sem banco (troca pelo WhatsApp).
-    supabase: { url: "https://mongqqhhlyvdxmcysqug.supabase.co", anonKey: "sb_publishable_LmVynN8abz33tA2lAqQk1g_LBnulgKF" }
+    firebase: { apiKey: "AIzaSyBIDQeBdssVqtxxX_cT3GFs9F-PIzJQ20k", authDomain: "ministerio-backstage.firebaseapp.com", projectId: "ministerio-backstage", appId: "1:1092945650767:web:4f58087545eebaed6bb63a" }
   },
 
   // Texto da aba Funções. Ajuste com o que o seu ministério realmente combina.
