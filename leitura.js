@@ -89,20 +89,27 @@ window.BIBLIA={nomes:["Gênesis","Êxodo","Levítico","Números","Deuteronômio"
     try { localStorage.setItem(CHAVE, JSON.stringify(nova)); } catch(e){ alert('Este navegador não deixou salvar.'); return false; }
     livros = nova; render(); return true;
   }
+  const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   function render(){
-    const paginas = livros.reduce((t, l) => t + l.paginas, 0);
-    $('#lvTotal').textContent = livros.length ? `${livros.length} ${livros.length === 1 ? 'livro' : 'livros'}, ${paginas.toLocaleString('pt-BR')} páginas` : 'Nenhum livro registrado ainda.';
-    $('#lvLista').innerHTML = [...livros].sort((a, b) => b.data.localeCompare(a.data)).map(l => `<div class="row" style="flex-wrap:nowrap">
-      <span style="min-width:0;overflow-wrap:anywhere"><b>${limpo(l.nome)}</b><br>${limpo(l.autor)}<br><span class="muted">${l.paginas} páginas · conclusão em ${limpo(l.data.split('-').reverse().join('/'))}</span></span>
-      <button class="btn" type="button" data-lv="${l.id}" aria-label="Apagar ${limpo(l.nome)}" style="min-height:44px;padding:0 14px">Apagar</button></div>`).join('');
+    const hoje = hojeIso(), feito = l => l.data && l.data <= hoje, prontos = livros.filter(feito);
+    $('#lvQtd').textContent = prontos.length;
+    $('#lvPags').textContent = prontos.reduce((t, l) => t + l.paginas, 0).toLocaleString('pt-BR');
+    $('#lvLendo').textContent = livros.length - prontos.length;
+    const br = d => limpo(d.split('-').reverse().join('/'));
+    $('#lvLista').innerHTML = [...livros].sort((a, b) => feito(a) - feito(b) || (b.data || '').localeCompare(a.data || '')).map(l => `<div class="row">
+      <span style="min-width:0;overflow-wrap:anywhere"><b>${limpo(l.nome)}</b><br>${limpo(l.autor)}<br><span class="muted">${l.paginas} páginas · ${feito(l) ? 'concluído em ' + br(l.data) : l.data ? 'em leitura, previsto para ' + br(l.data) : 'em leitura'}</span></span>
+      <span style="display:flex;gap:8px">${feito(l) ? '' : `<button class="btn" type="button" data-lv-fim="${l.id}" style="min-height:44px;padding:0 14px">Concluir hoje</button>`}
+      <button class="btn" type="button" data-lv="${l.id}" aria-label="Apagar ${limpo(l.nome)}" style="min-height:44px;padding:0 14px">Apagar</button></span></div>`).join('') || '<p class="muted">Nenhum livro registrado ainda.</p>';
   }
   $('#lvForm').addEventListener('submit', e => {
     e.preventDefault();
     const nome = $('#lvNome').value.trim(), autor = $('#lvAutor').value.trim(), paginas = Number($('#lvPaginas').value), data = $('#lvData').value;
-    if (!nome || !autor || !(paginas > 0) || !data){ alert('Preencha todos os campos.'); return; }
+    if (!nome || !autor || !(paginas > 0)){ alert('Preencha nome, autor e páginas.'); return; }
     if (salvar([...livros, {id: Date.now(), nome, autor, paginas, data}])) e.target.reset();
   });
   $('#lvLista').addEventListener('click', e => {
+    const f = e.target.closest('[data-lv-fim]');
+    if (f){ salvar(livros.map(l => l.id === Number(f.dataset.lvFim) ? {...l, data: hojeIso()} : l)); return; }
     const b = e.target.closest('[data-lv]');
     if (b && confirm('Apagar este livro?')) salvar(livros.filter(l => l.id !== Number(b.dataset.lv)));
   });

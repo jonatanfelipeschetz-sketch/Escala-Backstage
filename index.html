@@ -181,6 +181,15 @@ fieldset.sv-grupo legend+*{clear:both}
 .sv-grupo legend{padding:0 6px;font-weight:700}
 .sv-op{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
 .sv-op input{width:22px;height:22px;accent-color:#8b63f0;flex:none}
+.lv-card{background:rgba(139,99,240,.07);border:1px solid rgba(139,99,240,.35);border-left:6px solid #8b63f0;border-radius:18px;padding:18px 16px;margin-bottom:16px;min-width:0}
+.lv-card h3{color:#a584ff;font-size:22px;font-weight:800;margin:0 0 10px}
+.lv-num{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;text-align:center}
+.lv-num div{border:1px solid rgba(139,99,240,.35);border-radius:14px;padding:14px 4px}
+.lv-num b{display:block;font-size:28px;color:#a584ff}
+.lv-num span{font-size:13px;opacity:.75}
+.lv-duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+.lv-duas label{min-width:0}
+.lv-duas input{width:100%;min-width:0;max-width:100%;height:50px;box-sizing:border-box;-webkit-appearance:none;appearance:none}
 </style>
 <script src="escala.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -315,16 +324,26 @@ fieldset.sv-grupo legend+*{clear:both}
         <div id="plPainel"></div>
       </div>
       <div id="or-livros" hidden style="max-width:640px;margin-bottom:36px">
-        <form id="lvForm">
+        <div class="lv-card">
+          <h3>Leitura de livros</h3>
+          <p class="muted">Registre os livros que você lê. Fica salvo só neste aparelho e navegador; ninguém mais vê.</p>
+          <div class="lv-num"><div><b id="lvQtd">0</b><span>livros concluídos</span></div><div><b id="lvPags">0</b><span>páginas lidas</span></div><div><b id="lvLendo">0</b><span>em leitura</span></div></div>
+        </div>
+        <form class="lv-card" id="lvForm">
+          <h3>Adicionar livro</h3>
           <label class="fld">Nome do livro<input id="lvNome" type="text" maxlength="120" required></label>
           <label class="fld">Autor<input id="lvAutor" type="text" maxlength="80" required></label>
-          <label class="fld">Páginas<input id="lvPaginas" type="number" inputmode="numeric" min="1" max="20000" required></label>
-          <label class="fld">Data de conclusão<input id="lvData" type="date" required></label>
-          <button class="btn main" type="submit" style="margin-top:12px">Adicionar livro</button>
+          <div class="lv-duas">
+            <label class="fld">Páginas<input id="lvPaginas" type="number" inputmode="numeric" min="1" max="20000" required></label>
+            <label class="fld">Data de conclusão<input id="lvData" type="date"></label>
+          </div>
+          <p class="muted" style="font-size:14px;margin:10px 0 14px">Deixe a data em branco enquanto estiver lendo. Só entram na contagem os livros com data de conclusão de hoje ou anterior.</p>
+          <button class="btn main" type="submit" style="width:100%;min-height:52px">Salvar livro</button>
         </form>
-        <p class="muted" style="font-size:14px;margin:10px 0">Seus livros ficam salvos só neste aparelho e navegador. Ninguém mais vê.</p>
-        <p id="lvTotal" style="font-weight:700;margin:16px 0 8px"></p>
-        <div class="lst" id="lvLista"></div>
+        <div class="lv-card">
+          <h3>Meus livros</h3>
+          <div class="lst" id="lvLista"></div>
+        </div>
       </div>
     </section>
 
