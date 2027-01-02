@@ -286,6 +286,7 @@ fieldset.sv-grupo legend+*{clear:both}
         <button class="btn" type="button" data-or="alvos">Alvos de Oração</button>
         <button class="btn" type="button" data-or="pedidos">Pedidos de Oração</button>
         <button class="btn" type="button" data-or="leitura">Plano de leitura Bíblica</button>
+        <button class="btn" type="button" data-or="livros">Leitura de Livros</button>
       </div>
       <div id="or-alvos">
       <p class="muted" style="max-width:640px;margin-bottom:22px">Separe pelo menos 15 minutos do seu dia e interceda por estes alvos.</p>
@@ -312,6 +313,18 @@ fieldset.sv-grupo legend+*{clear:both}
         </details>
         <p class="muted" style="font-size:14px">O progresso fica salvo só neste aparelho e navegador. Ninguém mais vê.</p>
         <div id="plPainel"></div>
+      </div>
+      <div id="or-livros" hidden style="max-width:640px;margin-bottom:36px">
+        <form id="lvForm">
+          <label class="fld">Nome do livro<input id="lvNome" type="text" maxlength="120" required></label>
+          <label class="fld">Autor<input id="lvAutor" type="text" maxlength="80" required></label>
+          <label class="fld">Páginas<input id="lvPaginas" type="number" inputmode="numeric" min="1" max="20000" required></label>
+          <label class="fld">Data de conclusão<input id="lvData" type="date" required></label>
+          <button class="btn main" type="submit" style="margin-top:12px">Adicionar livro</button>
+        </form>
+        <p class="muted" style="font-size:14px;margin:10px 0">Seus livros ficam salvos só neste aparelho e navegador. Ninguém mais vê.</p>
+        <p id="lvTotal" style="font-weight:700;margin:16px 0 8px"></p>
+        <div class="lst" id="lvLista"></div>
       </div>
     </section>
 

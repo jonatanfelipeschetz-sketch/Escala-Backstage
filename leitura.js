@@ -79,3 +79,32 @@ window.BIBLIA={nomes:["Gênesis","Êxodo","Levítico","Números","Deuteronômio"
   $('#vdPlano').addEventListener('click', () => { aba('leitura'); location.hash = 'oracao'; });
   aba('alvos'); render();
 })();
+/* Leitura de livros: fica só neste navegador */
+(function(){
+  const $ = s => document.querySelector(s), CHAVE = 'leitura-livros';
+  const limpo = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  let livros = [];
+  try { const l = JSON.parse(localStorage.getItem(CHAVE)); if (Array.isArray(l)) livros = l; } catch(e){}
+  function salvar(nova){
+    try { localStorage.setItem(CHAVE, JSON.stringify(nova)); } catch(e){ alert('Este navegador não deixou salvar.'); return false; }
+    livros = nova; render(); return true;
+  }
+  function render(){
+    const paginas = livros.reduce((t, l) => t + l.paginas, 0);
+    $('#lvTotal').textContent = livros.length ? `${livros.length} ${livros.length === 1 ? 'livro' : 'livros'}, ${paginas.toLocaleString('pt-BR')} páginas` : 'Nenhum livro registrado ainda.';
+    $('#lvLista').innerHTML = [...livros].sort((a, b) => b.data.localeCompare(a.data)).map(l => `<div class="row" style="flex-wrap:nowrap">
+      <span style="min-width:0;overflow-wrap:anywhere"><b>${limpo(l.nome)}</b><br>${limpo(l.autor)}<br><span class="muted">${l.paginas} páginas · conclusão em ${limpo(l.data.split('-').reverse().join('/'))}</span></span>
+      <button class="btn" type="button" data-lv="${l.id}" aria-label="Apagar ${limpo(l.nome)}" style="min-height:44px;padding:0 14px">Apagar</button></div>`).join('');
+  }
+  $('#lvForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const nome = $('#lvNome').value.trim(), autor = $('#lvAutor').value.trim(), paginas = Number($('#lvPaginas').value), data = $('#lvData').value;
+    if (!nome || !autor || !(paginas > 0) || !data){ alert('Preencha todos os campos.'); return; }
+    if (salvar([...livros, {id: Date.now(), nome, autor, paginas, data}])) e.target.reset();
+  });
+  $('#lvLista').addEventListener('click', e => {
+    const b = e.target.closest('[data-lv]');
+    if (b && confirm('Apagar este livro?')) salvar(livros.filter(l => l.id !== Number(b.dataset.lv)));
+  });
+  render();
+})();
