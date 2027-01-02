@@ -96,11 +96,77 @@ window.BIBLIA={nomes:["Gênesis","Êxodo","Levítico","Números","Deuteronômio"
     $('#lvPags').textContent = prontos.reduce((t, l) => t + l.paginas, 0).toLocaleString('pt-BR');
     $('#lvLendo').textContent = livros.length - prontos.length;
     const br = d => limpo(d.split('-').reverse().join('/'));
-    $('#lvLista').innerHTML = [...livros].sort((a, b) => feito(a) - feito(b) || (b.data || '').localeCompare(a.data || '')).map(l => `<div class="row">
-      <span style="min-width:0;overflow-wrap:anywhere"><b>${limpo(l.nome)}</b><br>${limpo(l.autor)}<br><span class="muted">${l.paginas} páginas · ${feito(l) ? 'concluído em ' + br(l.data) : l.data ? 'em leitura, previsto para ' + br(l.data) : 'em leitura'}</span></span>
+    const item = l => `<div class="row" style="margin-bottom:8px">
+      <span style="min-width:0;overflow-wrap:anywhere"><b>${limpo(l.nome)}</b><br>${limpo(l.autor)}<br><span class="muted">${l.paginas} páginas · ${feito(l) ? 'concluído em ' + br(l.data) : l.data ? 'previsto para ' + br(l.data) : 'sem previsão'}</span></span>
       <span style="display:flex;gap:8px">${feito(l) ? '' : `<button class="btn" type="button" data-lv-fim="${l.id}" style="min-height:44px;padding:0 14px">Concluir hoje</button>`}
-      <button class="btn" type="button" data-lv="${l.id}" aria-label="Apagar ${limpo(l.nome)}" style="min-height:44px;padding:0 14px">Apagar</button></span></div>`).join('') || '<p class="muted">Nenhum livro registrado ainda.</p>';
+      <button class="btn" type="button" data-lv="${l.id}" aria-label="Apagar ${limpo(l.nome)}" style="min-height:44px;padding:0 14px">Apagar</button></span></div>`;
+    const lendo = livros.filter(l => !feito(l)), titulo = t => `<h4 class="lv-cat">${t}</h4>`;
+    $('#lvLista').innerHTML = !livros.length ? '<p class="muted">Nenhum livro registrado ainda.</p>'
+      : (lendo.length ? titulo(`Em leitura (${lendo.length})`) + lendo.map(item).join('') : '')
+      + (prontos.length ? titulo(`Lidos (${prontos.length})`) + porMes(prontos).map(g => `<p class="lv-mes">${g.titulo} · ${resumo(g.livros)}</p>${g.livros.map(item).join('')}`).join('') : '');
+    const antes = $('#lvPeriodo').value, meses = porMes(prontos);
+    $('#lvPeriodo').innerHTML = '<option value="">Tudo</option>' + [...new Set(meses.map(g => g.chave.slice(0, 4)))].map(a => `<option value="${a}">Ano de ${a}</option>`).join('')
+      + meses.map(g => `<option value="${g.chave}">${g.titulo}</option>`).join('');
+    $('#lvPeriodo').value = antes; if ($('#lvPeriodo').selectedIndex < 0) $('#lvPeriodo').value = '';
+    $('#lvRel').hidden = true;   // os dados mudaram: a imagem anterior ficou velha
   }
+  const MES = 'janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro'.split(' ');
+  const resumo = l => `${l.length} ${l.length === 1 ? 'livro' : 'livros'}, ${l.reduce((t, x) => t + x.paginas, 0).toLocaleString('pt-BR')} páginas`;
+  function porMes(lista){
+    const m = new Map();
+    [...lista].sort((a, b) => b.data.localeCompare(a.data)).forEach(l => { const k = l.data.slice(0, 7); m.set(k, [...(m.get(k) || []), l]); });
+    return [...m].map(([chave, ls]) => ({chave, titulo: `${MES[Number(chave.slice(5)) - 1]} de ${chave.slice(0, 4)}`, livros: ls}));
+  }
+
+  let imagem = null;
+  async function desenha(){
+    const p = $('#lvPeriodo').value, hoje = hojeIso();
+    const prontos = livros.filter(l => l.data && l.data <= hoje && l.data.startsWith(p)), lendo = p ? [] : livros.filter(l => !l.data || l.data > hoje);
+    const linhas = []; let cabem = 90;   // limite para a imagem não passar do que o iPhone aguenta
+    const bloco = (t, ls) => { const v = ls.slice(0, cabem); if (v.length){ cabem -= v.length; linhas.push({t}, ...v.map(l => ({l}))); } };
+    if (lendo.length) bloco('Em leitura', lendo);
+    porMes(prontos).forEach(g => bloco(`Lidos em ${g.titulo}`, g.livros));
+    const fora = prontos.length + lendo.length - linhas.filter(x => x.l).length;
+    const W = 1080, H = Math.max(1350, 560 + linhas.reduce((t, x) => t + (x.t ? 90 : 124), 0) + (fora ? 60 : 0) + 80);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d'), FF = getComputedStyle(document.body).fontFamily;
+    const txt = (t, x, y, px, cor, max, al = 'left', peso = 700) => { ctx.font = `${peso} ${px}px ${FF}`; ctx.fillStyle = cor; ctx.textAlign = al;
+      let s = String(t); while (ctx.measureText(s).width > max && s.length > 2) s = s.slice(0, -2) + '…'; ctx.fillText(s, x, y); };
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#05040a'); g.addColorStop(1, '#241658'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const logo = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'logo-branca.png'; });
+    if (logo) ctx.drawImage(logo, 64, 64, 70 * logo.width / logo.height, 70);
+    txt('BACKSTAGE', W - 64, 115, 40, '#8b63f0', 400, 'right', 800);
+    txt('Minhas leituras', 64, 250, 84, '#ffffff', 950, 'left', 900);
+    const per = !p ? 'Todo o período' : p.length === 4 ? 'Ano de ' + p : `${MES[Number(p.slice(5)) - 1]} de ${p.slice(0, 4)}`;
+    txt(per, 64, 310, 40, '#a584ff', 950);
+    [[prontos.length, 'livros lidos'], [prontos.reduce((t, l) => t + l.paginas, 0).toLocaleString('pt-BR'), 'páginas lidas'], [lendo.length, 'em leitura']].slice(0, p ? 2 : 3).forEach(([n, r], i) => {
+      const x = 64 + i * 322; ctx.strokeStyle = '#5b4aa8'; ctx.lineWidth = 3; ctx.strokeRect(x, 360, 306, 150);
+      txt(n, x + 153, 438, 62, '#a584ff', 280, 'center', 800); txt(r, x + 153, 486, 30, '#d6d0ee', 280, 'center'); });
+    let y = 560;
+    linhas.forEach(x => {
+      if (x.t){ txt(x.t, 64, y + 58, 40, '#a584ff', 950, 'left', 800); y += 90; return; }
+      ctx.fillStyle = '#0d0b1c'; ctx.fillRect(64, y, 952, 112); ctx.fillStyle = '#8b63f0'; ctx.fillRect(64, y, 8, 112);
+      txt(x.l.nome, 96, y + 48, 38, '#ffffff', 900); txt(`${x.l.autor} · ${x.l.paginas} páginas`, 96, y + 90, 30, '#b9b2d6', 900, 'left', 500); y += 124;
+    });
+    if (fora) txt(`e mais ${fora} livros`, 64, y + 40, 32, '#b9b2d6', 950);
+    return cv;
+  }
+  $('#lvPeriodo').addEventListener('change', () => $('#lvRel').hidden = true);
+  $('#lvGerar').addEventListener('click', async () => {
+    if (!livros.length){ alert('Adicione um livro antes de gerar o relatório.'); return; }
+    try {
+      const cv = await desenha(), blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .92));
+      imagem = new File([blob], 'Relatorio-de-leitura.jpg', {type: 'image/jpeg'});
+      $('#lvImg').src = URL.createObjectURL(blob); $('#lvRel').hidden = false;
+    } catch(e){ alert('Não foi possível gerar a imagem agora.'); }
+  });
+  function baixar(){ const a = document.createElement('a'); a.href = $('#lvImg').src; a.download = imagem.name; document.body.appendChild(a); a.click(); a.remove(); }
+  $('#lvBaixar').addEventListener('click', baixar);
+  $('#lvShare').addEventListener('click', async () => {
+    try { if (navigator.canShare && navigator.canShare({files: [imagem]})){ await navigator.share({files: [imagem]}); return; } }
+    catch(e){ if (e && e.name === 'AbortError') return; }
+    baixar(); alert('A imagem foi salva. Agora anexe no WhatsApp.');
+  });
   $('#lvForm').addEventListener('submit', e => {
     e.preventDefault();
     const nome = $('#lvNome').value.trim(), autor = $('#lvAutor').value.trim(), paginas = Number($('#lvPaginas').value), data = $('#lvData').value;

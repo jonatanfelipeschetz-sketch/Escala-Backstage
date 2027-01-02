@@ -190,6 +190,8 @@ fieldset.sv-grupo legend+*{clear:both}
 .lv-duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
 .lv-duas label{min-width:0}
 .lv-duas input{width:100%;min-width:0;max-width:100%;height:50px;box-sizing:border-box;-webkit-appearance:none;appearance:none}
+.lv-cat{font-size:18px;margin:14px 0 6px}
+.lv-mes{font-weight:700;color:#a584ff;margin:10px 0 8px}
 </style>
 <script src="escala.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -342,7 +344,17 @@ fieldset.sv-grupo legend+*{clear:both}
         </form>
         <div class="lv-card">
           <h3>Meus livros</h3>
-          <div class="lst" id="lvLista"></div>
+          <div id="lvLista"></div>
+        </div>
+        <div class="lv-card">
+          <h3>Relatório</h3>
+          <label class="fld">Período<select id="lvPeriodo"></select></label>
+          <button class="btn main" type="button" id="lvGerar" style="width:100%;min-height:52px;margin-top:12px">Gerar relatório (JPEG)</button>
+          <div id="lvRel" hidden style="margin-top:14px">
+            <img id="lvImg" alt="Relatório de leitura" style="width:100%;border-radius:12px">
+            <button class="btn main" type="button" id="lvShare" style="width:100%;margin-top:10px">Compartilhar</button>
+            <button class="btn" type="button" id="lvBaixar" style="width:100%;margin-top:8px">Salvar imagem</button>
+          </div>
         </div>
       </div>
     </section>
