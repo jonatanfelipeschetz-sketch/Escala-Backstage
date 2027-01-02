@@ -213,7 +213,7 @@ fieldset.sv-grupo legend+*{clear:both}
 
 <nav class="tabs" aria-label="Seções">
   <div class="wrap">
-    <a href="#calendario">Calendário</a>
+    <a href="#calendario">Página inicial</a>
     <a href="#lista">Lista</a>
     <a href="#minha">Minha escala</a>
     <a href="#funcoes">Funções</a>
@@ -228,6 +228,15 @@ fieldset.sv-grupo legend+*{clear:both}
 <main>
   <div class="wrap">
     <section id="v-calendario">
+      <div class="head"><h2>versículo do dia</h2></div>
+      <div class="sv-grupo" style="max-width:720px;margin-bottom:36px">
+        <p id="vdTexto" style="font-size:21px;line-height:1.5"></p>
+        <p style="font-weight:700;margin:8px 0" id="vdRef"></p>
+        <p id="vdReflexao"></p>
+        <p class="muted" id="vdLeitura" style="margin:10px 0 14px"></p>
+        <button class="btn main" id="vdPlano" type="button">Ir para o plano de leitura</button>
+      </div>
+      <div class="head"><h2>agenda</h2></div>
       <div class="head"><h2 id="calTitulo"></h2><div class="legend" id="legenda"></div></div>
       <div class="cal" id="cal"></div>
       <div class="dia" id="dia" aria-live="polite"></div>
@@ -273,11 +282,17 @@ fieldset.sv-grupo legend+*{clear:both}
 
     <section id="v-oracao" hidden>
       <div class="head"><h2>relógio de oração</h2></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px">
+        <button class="btn" type="button" data-or="alvos">Alvos de Oração</button>
+        <button class="btn" type="button" data-or="pedidos">Pedidos de Oração</button>
+        <button class="btn" type="button" data-or="leitura">Plano de leitura Bíblica</button>
+      </div>
+      <div id="or-alvos">
       <p class="muted" style="max-width:640px;margin-bottom:22px">Separe pelo menos 15 minutos do seu dia e interceda por estes alvos.</p>
-      <h3 class="sec">alvos de oração</h3>
       <div class="lst" id="alvosLista"></div>
       <button class="btn main" id="oracaoGerar" type="button" style="margin-bottom:36px">Gerar imagem para compartilhar</button>
-      <h3 class="sec">pedidos de oração</h3>
+      </div>
+      <div id="or-pedidos" hidden>
       <div style="max-width:640px">
         <label class="fld">Seu nome (opcional)<input id="orNome" type="text" maxlength="60" autocomplete="off" placeholder="Pode deixar em branco"></label>
         <label class="fld">Pedido de oração<textarea id="orTexto" maxlength="600" placeholder="Escreva aqui o seu pedido"></textarea></label>
@@ -286,6 +301,18 @@ fieldset.sv-grupo legend+*{clear:both}
         <p class="msg" id="orMsg" style="margin-top:12px" hidden></p>
       </div>
       <div class="lst" id="pedidosLista" style="margin:28px 0 36px"></div>
+      </div>
+      <div id="or-leitura" hidden style="max-width:640px;margin-bottom:36px">
+        <details class="sv-grupo" id="plNovo"><summary><b>Criar ou mudar meu plano</b></summary>
+          <label class="fld">Duração<select id="plDuracao"><option value="3">3 meses</option><option value="6">6 meses</option><option value="12" selected>1 ano</option><option value="0">Personalizado</option></select></label>
+          <div id="plDatas"><label class="fld">Data de início<input id="plIni" type="date"></label>
+          <label class="fld" id="plFimL" hidden>Data de fim<input id="plFim" type="date"></label></div>
+          <label class="fld">Ordem<select id="plOrdem"><option value="normal">Ordem da Bíblia</option><option value="crono">Cronológica (aproximada)</option></select></label>
+          <button class="btn main" id="plCriar" type="button" style="margin-top:12px">Começar plano</button>
+        </details>
+        <p class="muted" style="font-size:14px">O progresso fica salvo só neste aparelho e navegador. Ninguém mais vê.</p>
+        <div id="plPainel"></div>
+      </div>
     </section>
 
     <section id="v-aniversarios" hidden>
@@ -1793,5 +1820,6 @@ if (sb){
 }
 }
 </script>
+<script src="leitura.js"></script>
 </body>
 </html>
